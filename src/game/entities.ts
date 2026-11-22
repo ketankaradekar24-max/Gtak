@@ -1012,11 +1012,12 @@ export function createVehicleRig(
 export function createMetroTrain(lineHex = 0x7e22ce): THREE.Group {
   const train = new THREE.Group();
   const bodyMat = new THREE.MeshPhysicalMaterial({
-    color: 0xe2e8f0,
-    roughness: 0.22,
-    metalness: 0.72,
-    clearcoat: 0.85,
+    color: 0xe5e7eb,
+    roughness: 0.24,
+    metalness: 0.68,
+    clearcoat: 0.8,
   });
+  const roofMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.48, metalness: 0.35 });
   const stripeMat = new THREE.MeshStandardMaterial({
     color: lineHex,
     roughness: 0.32,
@@ -1024,10 +1025,11 @@ export function createMetroTrain(lineHex = 0x7e22ce): THREE.Group {
   });
   const darkMetal = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5, metalness: 0.65 });
   const winMat = new THREE.MeshStandardMaterial({
-    color: 0x0f172a,
-    emissive: 0xfef3c7,
-    emissiveIntensity: 0.52,
-    roughness: 0.12,
+    color: 0x090f1a,
+    emissive: 0xfde68a,
+    emissiveIntensity: 0.14,
+    roughness: 0.1,
+    metalness: 0.45,
   });
 
   const carOffsets = [-32.4, -16.2, 0, 16.2, 32.4];
@@ -1036,13 +1038,34 @@ export function createMetroTrain(lineHex = 0x7e22ce): THREE.Group {
     car.position.x = ox;
     const shell = new THREE.Mesh(new THREE.BoxGeometry(14.8, 3.15, 3.1), bodyMat);
     shell.position.y = 1.85;
+    shell.castShadow = true;
+    const roofCrown = new THREE.Mesh(new THREE.BoxGeometry(14.6, 0.22, 2.72), roofMat);
+    roofCrown.position.y = 3.5;
+    // Two rooftop HVAC cooling pods per coach
+    [-3.6, 3.6].forEach((hx) => {
+      const hvac = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.28, 1.85), roofMat);
+      hvac.position.set(hx, 3.7, 0);
+      car.add(hvac);
+    });
     const underFrame = new THREE.Mesh(new THREE.BoxGeometry(14.8, 0.55, 2.95), darkMetal);
     underFrame.position.y = 0.55;
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(14.85, 0.48, 3.14), stripeMat);
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(14.85, 0.42, 3.14), stripeMat);
     stripe.position.y = 1.15;
-    const windows = new THREE.Mesh(new THREE.BoxGeometry(13.4, 1.05, 3.16), winMat);
-    windows.position.y = 2.25;
-    car.add(shell, underFrame, stripe, windows);
+    const upperStripe = new THREE.Mesh(new THREE.BoxGeometry(14.85, 0.16, 3.13), stripeMat);
+    upperStripe.position.y = 3.18;
+    const windows = new THREE.Mesh(new THREE.BoxGeometry(13.4, 1.02, 3.15), winMat);
+    windows.position.y = 2.24;
+    // Sliding passenger door seams
+    [-4.5, 0, 4.5].forEach((dx) => {
+      const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(1.45, 2.15, 3.17), darkMetal);
+      doorFrame.position.set(dx, 1.9, 0);
+      const doorLeaf = new THREE.Mesh(new THREE.BoxGeometry(1.32, 2.05, 3.18), bodyMat);
+      doorLeaf.position.set(dx, 1.9, 0);
+      const doorGlass = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.96, 3.19), winMat);
+      doorGlass.position.set(dx, 2.24, 0);
+      car.add(doorFrame, doorLeaf, doorGlass);
+    });
+    car.add(shell, roofCrown, underFrame, stripe, upperStripe, windows);
 
     // Bogies
     [-4.8, 4.8].forEach((bx) => {
@@ -1051,18 +1074,29 @@ export function createMetroTrain(lineHex = 0x7e22ce): THREE.Group {
       car.add(bogie);
     });
 
-    // Tapered Nose Cab & Headlights on front/rear cars of 5-car train
+    // Aerodynamic BMRCL Nose Cab + Wraparound Windshield + Twin Headlights on front/rear coaches
     if (idx === 0 || idx === carOffsets.length - 1) {
       const sign = idx === carOffsets.length - 1 ? 1 : -1;
-      const nose = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.55, 2.9), bodyMat);
-      nose.position.set(sign * 7.8, 1.75, 0);
-      nose.rotation.z = -sign * 0.2;
-      const headLight = new THREE.Mesh(
-        new THREE.BoxGeometry(0.15, 0.28, 0.7),
-        new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfef08a, emissiveIntensity: 1.6 })
-      );
-      headLight.position.set(sign * 8.55, 1.15, 0);
-      car.add(nose, headLight);
+      const nose = new THREE.Mesh(new THREE.BoxGeometry(1.65, 2.6, 2.95), bodyMat);
+      nose.position.set(sign * 7.85, 1.78, 0);
+      nose.rotation.z = -sign * 0.22;
+      const cabMask = new THREE.Mesh(new THREE.BoxGeometry(0.32, 2.15, 2.75), stripeMat);
+      cabMask.position.set(sign * 8.48, 1.88, 0);
+      cabMask.rotation.z = -sign * 0.22;
+      const windshield = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.15, 2.52), winMat);
+      windshield.position.set(sign * 8.42, 2.38, 0);
+      windshield.rotation.z = -sign * 0.22;
+      const headLightMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        emissive: 0xfef08a,
+        emissiveIntensity: 1.4,
+      });
+      [-0.85, 0.85].forEach((lz) => {
+        const headLight = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.24, 0.42), headLightMat);
+        headLight.position.set(sign * 8.7, 1.18, lz);
+        car.add(headLight);
+      });
+      car.add(nose, cabMask, windshield);
     }
 
     train.add(car);

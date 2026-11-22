@@ -73,25 +73,63 @@ export function buildBengaluruLandmarksAndStations(
     partition.registerObject(x, z, grp, 'medium');
   };
 
-  const vidMat = new THREE.MeshStandardMaterial({ map: textures.vidhanaGranite, roughness: 0.78, metalness: 0.08 });
-  const domeGold = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.4, metalness: 0.5 });
-  const graniteMat = new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.82 });
-  const redCourtMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.72 });
-  const palaceStoneMat = new THREE.MeshStandardMaterial({ color: 0x6b7280, roughness: 0.85 });
+  const vidMat = new THREE.MeshStandardMaterial({
+    map: textures.vidhanaGranite,
+    normalMap: textures.concreteNormal,
+    normalScale: new THREE.Vector2(0.55, 0.55),
+    roughness: 0.78,
+    metalness: 0.08,
+  });
+  const domeGold = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.36, metalness: 0.58 });
+  const graniteMat = new THREE.MeshStandardMaterial({
+    color: 0x9ca3af,
+    normalMap: textures.concreteNormal,
+    normalScale: new THREE.Vector2(0.6, 0.6),
+    roughness: 0.82,
+  });
+  const redCourtMat = new THREE.MeshStandardMaterial({
+    color: 0xb91c1c,
+    normalMap: textures.concreteNormal,
+    normalScale: new THREE.Vector2(0.45, 0.45),
+    roughness: 0.72,
+  });
+  const palaceStoneMat = new THREE.MeshStandardMaterial({
+    color: 0x6b7280,
+    normalMap: textures.concreteNormal,
+    normalScale: new THREE.Vector2(0.65, 0.65),
+    roughness: 0.84,
+  });
   const teakMat = new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.75 });
-  const templeWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.35 });
+  const templeWhiteMat = new THREE.MeshStandardMaterial({
+    color: 0xf1f5f9,
+    normalMap: textures.concreteNormal,
+    normalScale: new THREE.Vector2(0.3, 0.3),
+    roughness: 0.35,
+  });
   const glassMat = new THREE.MeshPhysicalMaterial({
     color: 0xbae6fd,
-    roughness: 0.12,
-    metalness: 0.15,
+    roughness: 0.1,
+    metalness: 0.18,
     clearcoat: 1,
     transparent: true,
-    opacity: 0.65,
+    opacity: 0.62,
   });
-  const itGlassMat = new THREE.MeshStandardMaterial({ map: textures.itGlassFacade, roughness: 0.22, metalness: 0.78 });
+  const itGlassMat = new THREE.MeshStandardMaterial({
+    map: textures.itGlassFacade,
+    normalMap: textures.itGlassNormal,
+    normalScale: new THREE.Vector2(0.75, 0.75),
+    roughnessMap: textures.itGlassRoughness,
+    roughness: 0.22,
+    metalness: 0.78,
+  });
   const bambooMat = new THREE.MeshStandardMaterial({ color: 0xd9a05b, roughness: 0.7 });
   const barrierMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.55 });
-  const concreteMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.8 });
+  const concreteMat = new THREE.MeshStandardMaterial({
+    color: 0x64748b,
+    normalMap: textures.concreteNormal,
+    normalScale: new THREE.Vector2(0.7, 0.7),
+    roughness: 0.8,
+  });
 
   // 1. Vidhana Soudha
   const lmVid = LANDMARK_MARKERS.find((l) => l.id === 'lm_vidhana_soudha');
@@ -376,21 +414,31 @@ export function buildBengaluruLandmarksAndStations(
     const col = lineHex(st.line);
     if (st.status === 'operational') {
       const deckY = st.elevated ? 12.6 : 2.8;
-      const hullMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.42, metalness: 0.62 });
+      const hullMat = new THREE.MeshStandardMaterial({
+        color: 0x1e293b,
+        normalMap: textures.concreteNormal,
+        normalScale: new THREE.Vector2(0.4, 0.4),
+        roughness: 0.42,
+        metalness: 0.62,
+      });
       const steelTrussMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.28, metalness: 0.78 });
       const accentMat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.3, metalness: 0.45 });
 
-      // Platform slab + concourse undercroft + T-shaped concrete viaduct piers
-      const platSlab = new THREE.Mesh(new THREE.BoxGeometry(42, 0.9, 12.4), concreteMat);
-      platSlab.position.y = deckY - 1.65;
+      // Platform box-girder slab + side parapet beams + concourse facade louvres
+      const platSlab = new THREE.Mesh(new THREE.BoxGeometry(42, 1.1, 12.6), concreteMat);
+      platSlab.position.y = deckY - 1.75;
       platSlab.castShadow = true;
       platSlab.receiveShadow = true;
+      const girderSpine = new THREE.Mesh(new THREE.BoxGeometry(41, 1.35, 6.2), graniteMat);
+      girderSpine.position.y = deckY - 2.65;
       const shell = new THREE.Mesh(new THREE.BoxGeometry(39, 3.6, 11.4), hullMat);
       shell.position.y = deckY + 0.1;
-      const lineBand = new THREE.Mesh(new THREE.BoxGeometry(39.3, 0.55, 11.6), accentMat);
+      const lineBand = new THREE.Mesh(new THREE.BoxGeometry(39.4, 0.58, 11.75), accentMat);
       lineBand.position.y = deckY - 1.05;
+      const fasciaBand = new THREE.Mesh(new THREE.BoxGeometry(39.4, 0.32, 11.75), steelTrussMat);
+      fasciaBand.position.y = deckY + 1.85;
 
-      // Sculpted curved arched canopy roof with skylight ribs
+      // Sculpted curved arched canopy roof with skylight ribs & perimeter steel columns
       const canopyVault = new THREE.Mesh(
         new THREE.CylinderGeometry(7.2, 7.2, 43, 14, 1, true, -Math.PI * 0.34, Math.PI * 0.68),
         steelTrussMat
@@ -399,57 +447,101 @@ export function buildBengaluruLandmarksAndStations(
       canopyVault.position.y = deckY - 2.3;
       const skylightStrip = new THREE.Mesh(new THREE.BoxGeometry(40, 0.18, 3.6), glassMat);
       skylightStrip.position.y = deckY + 4.6;
-      g.add(platSlab, shell, lineBand, canopyVault, skylightStrip);
+      g.add(platSlab, girderSpine, shell, lineBand, fasciaBand, canopyVault, skylightStrip);
 
-      // Ribbed steel roof trusses & elevated support piers
+      // Ribbed steel roof trusses, vertical architectural louvres & elevated support piers
       [-16, -8, 0, 8, 16].forEach((rx) => {
         const rib = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.48, 13.4), accentMat);
         rib.position.set(rx, deckY + 2.45, 0);
         g.add(rib);
+        [-5.78, 5.78].forEach((lz) => {
+          const louvre = new THREE.Mesh(new THREE.BoxGeometry(0.32, 2.75, 0.28), steelTrussMat);
+          louvre.position.set(rx, deckY + 0.4, lz);
+          g.add(louvre);
+        });
         if (st.elevated && Math.abs(rx) === 16) {
-          const pier = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.35, deckY - 1.6, 10), concreteMat);
+          const pier = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.38, deckY - 1.6, 8), concreteMat);
           pier.position.set(rx, (deckY - 1.6) * 0.5, 0);
-          g.add(pier);
+          const pierFoot = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.7, 3.2), graniteMat);
+          pierFoot.position.set(rx, 0.35, 0);
+          g.add(pier, pierFoot);
+          addCollider(colliders, st.x + rx, st.z, 2.8, 2.8, getGradedTerrainY(st.x + rx, st.z) + deckY);
         }
       });
 
       const board = new THREE.Mesh(
-        new THREE.BoxGeometry(11.6, 2.8, 0.28),
-        new THREE.MeshStandardMaterial({ map: textures.metroSign, emissive: col, emissiveIntensity: 0.34 })
+        new THREE.BoxGeometry(11.8, 2.9, 0.28),
+        new THREE.MeshStandardMaterial({ map: textures.metroSign, emissive: col, emissiveIntensity: 0.08, roughness: 0.4 })
       );
       board.position.set(0, deckY + 0.4, 5.95);
 
-      // Street-level glass concourse entrance + covered escalator ramp + Auto Stand Bay
-      const entryCanopy = new THREE.Mesh(new THREE.BoxGeometry(10.2, 0.45, 7.6), accentMat);
-      entryCanopy.position.set(0, 4.2, 7.8);
+      // Street-level granite apron, architectural portal arch, glass concourse entrance with mullions & Auto Stand Bay
+      const entryApron = new THREE.Mesh(new THREE.BoxGeometry(16.5, 0.18, 8.8), graniteMat);
+      entryApron.position.set(-1.5, 0.09, 8.2);
+      entryApron.receiveShadow = true;
+      const entryCanopy = new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.45, 7.8), accentMat);
+      entryCanopy.position.set(0, 4.25, 7.8);
       const entryGlass = new THREE.Mesh(new THREE.BoxGeometry(9.2, 3.7, 5.6), glassMat);
       entryGlass.position.set(0, 1.9, 7.4);
+      [-4.8, -2.4, 0, 2.4, 4.8].forEach((px, mIdx) => {
+        const portalCol = new THREE.Mesh(
+          new THREE.BoxGeometry(mIdx === 0 || mIdx === 4 ? 0.48 : 0.14, 4.1, mIdx === 0 || mIdx === 4 ? 0.48 : 0.18),
+          steelTrussMat
+        );
+        portalCol.position.set(px, 2.05, mIdx === 0 || mIdx === 4 ? 11.4 : 10.22);
+        g.add(portalCol);
+      });
       const stairRamp = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.85, 11.0), concreteMat);
       stairRamp.position.set(0, st.elevated ? 6.2 : 1.5, 4.2);
       stairRamp.rotation.x = st.elevated ? -0.68 : -0.15;
       const autoBayPad = new THREE.Mesh(
         new THREE.BoxGeometry(7.2, 0.14, 3.2),
-        new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.7 })
+        new THREE.MeshStandardMaterial({ color: 0xca8a04, roughness: 0.78 })
       );
       autoBayPad.position.set(-11.5, 0.07, 8.2);
       const entryPylon = new THREE.Mesh(
-        new THREE.BoxGeometry(1.1, 4.8, 0.6),
-        new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.28 })
+        new THREE.BoxGeometry(1.1, 4.9, 0.6),
+        new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.08, roughness: 0.36 })
       );
-      entryPylon.position.set(6.4, 2.4, 9.8);
-      g.add(board, entryCanopy, entryGlass, stairRamp, autoBayPad, entryPylon);
+      entryPylon.position.set(6.6, 2.45, 10.2);
+      const pylonCap = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.35, 0.8), steelTrussMat);
+      pylonCap.position.set(6.6, 5.0, 10.2);
+      g.add(
+        board,
+        entryApron,
+        entryCanopy,
+        entryGlass,
+        stairRamp,
+        autoBayPad,
+        entryPylon,
+        pylonCap
+      );
     } else {
-      // Under-Construction Pink & Blue Line Station Barricade & Pier Site
+      // Under-Construction Pink & Blue Line Station: BMRCL Blue/Yellow Barricades, Concrete Formwork & Steel Crane
+      const bmBarMat = new THREE.MeshStandardMaterial({ color: 0x1e40af, roughness: 0.62, metalness: 0.18 });
+      const bmStripeMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.55 });
+      const steelFormMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5, metalness: 0.55 });
       for (let b = -2; b <= 2; b++) {
-        const bar = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.1, 0.5), barrierMat);
-        bar.position.set(b * 4.2, 0.55, 5.5);
-        g.add(bar);
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.35, 0.36), bmBarMat);
+        bar.position.set(b * 3.8, 0.68, 5.5);
+        bar.castShadow = true;
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(3.42, 0.18, 0.4), bmStripeMat);
+        stripe.position.set(b * 3.8, 1.24, 5.5);
+        g.add(bar, stripe);
       }
-      const pierStub = new THREE.Mesh(new THREE.BoxGeometry(2.6, 8.2, 2.6), concreteMat);
+      const pierCapFoot = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.65, 4.2), graniteMat);
+      pierCapFoot.position.y = 0.32;
+      const pierStub = new THREE.Mesh(new THREE.BoxGeometry(2.4, 8.2, 2.4), concreteMat);
       pierStub.position.y = 4.1;
-      const craneBoom = new THREE.Mesh(new THREE.BoxGeometry(14, 0.6, 0.6), barrierMat);
-      craneBoom.position.set(4, 11.2, 0);
-      g.add(pierStub, craneBoom);
+      pierStub.castShadow = true;
+      const formworkCollar = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.1, 3.0), steelFormMat);
+      formworkCollar.position.y = 7.9;
+      const craneMast = new THREE.Mesh(new THREE.BoxGeometry(0.85, 3.8, 0.85), steelFormMat);
+      craneMast.position.set(0, 10.1, 0);
+      const craneBoom = new THREE.Mesh(new THREE.BoxGeometry(14, 0.55, 0.55), bmStripeMat);
+      craneBoom.position.set(4, 11.4, 0);
+      g.add(pierCapFoot, pierStub, formworkCollar, craneMast, craneBoom);
+      addCollider(colliders, st.x, st.z, 3.0, 3.0, getGradedTerrainY(st.x, st.z) + 9.2);
     }
     registerLm(st.x, st.z, g);
   });

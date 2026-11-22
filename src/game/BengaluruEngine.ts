@@ -1,5 +1,8 @@
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { BengaluruAudio } from './audio';
 import { GeoJsonWorldPartitionImporter, RoadNetworkRouter } from './GeoJsonWorldPartition';
 import {
@@ -34,6 +37,7 @@ import { worldToLatLon, worldToUtm43N } from './bengaluruGeo';
 import { ClothUpdateContext } from './cloth';
 import { constrainToFlyoverGuardrails, getSampledRoadSpine } from './roadGeometry';
 import { VehicleRig, createVehicleRig } from './entities';
+import { attachExternalGlbToHumanRig } from './characterLoader';
 import {
   FacialExpression,
   HumanPoseState,
@@ -175,7 +179,10 @@ interface ActiveMissionState {
 
 const _v1 = new THREE.Vector3();
 const _camDesired = new THREE.Vector3();
+const _camIdeal = new THREE.Vector3();
+const _camPivot = new THREE.Vector3();
 const _localOffset = new THREE.Vector3();
+const _camRayChecked = new Set<BuildingCollider>();
 
 function detectSoftwareWebGL(): boolean {
   try {
@@ -192,9 +199,51 @@ function detectSoftwareWebGL(): boolean {
   }
 }
 
+function buildOutdoorSkyEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture {
+  const envScene = new THREE.Scene();
+  const envSky = new THREE.Mesh(
+    new THREE.SphereGeometry(40, 24, 16),
+    new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      vertexShader: `
+        varying vec3 vDir;
+        void main() {
+          vDir = normalize(position);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        varying vec3 vDir;
+        void main() {
+          vec3 d = normalize(vDir);
+          vec3 zenith = vec3(0.24, 0.54, 0.88);
+          vec3 horizon = vec3(0.78, 0.88, 0.96);
+          vec3 ground = vec3(0.22, 0.27, 0.21);
+          vec3 col = d.y >= 0.0
+            ? mix(horizon, zenith, pow(d.y, 0.65))
+            : mix(horizon * 0.72, ground, clamp(-d.y * 2.5, 0.0, 1.0));
+          float sunAmt = max(dot(d, normalize(vec3(0.45, 0.68, 0.35))), 0.0);
+          col += vec3(1.0, 0.94, 0.82) * pow(sunAmt, 36.0) * 1.4;
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+    })
+  );
+  envScene.add(envSky);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envTex = pmrem.fromScene(envScene, 0.025).texture;
+  envSky.geometry.dispose();
+  (envSky.material as THREE.Material).dispose();
+  pmrem.dispose();
+  return envTex;
+}
+
 export class BengaluruEngine {
   private container: HTMLElement;
   private renderer!: THREE.WebGLRenderer;
+  private composer: EffectComposer | null = null;
+  private bloomPass: UnrealBloomPass | null = null;
+  private envMapTexture: THREE.Texture | null = null;
   private scene!: THREE.Scene;
   private camera!: THREE.PerspectiveCamera;
   private textures!: TextureBundle;
@@ -254,7 +303,9 @@ export class BengaluruEngine {
   private studioLighting: StudioLightingPreset = 'daylight';
   private studioYawOffset = 0;
   private camYawOffset = 0;
-  private camPitch = 0.26;
+  private camPitch = 0.12;
+  private camDistanceOffset = 0;
+  private camHeightOffset = 0;
   private currentCamPos = new THREE.Vector3(104, 8, -48);
   private currentLookAt = new THREE.Vector3(104, 2, -35);
   private isDraggingCam = false;
@@ -480,6 +531,7 @@ export class BengaluruEngine {
   private handlePointerDownBound: (e: PointerEvent) => void;
   private handlePointerMoveBound: (e: PointerEvent) => void;
   private handlePointerUpBound: () => void;
+  private handleWheelBound: (e: WheelEvent) => void;
 
   constructor(
     container: HTMLElement,
@@ -498,6 +550,7 @@ export class BengaluruEngine {
     this.handlePointerDownBound = this.onPointerDown.bind(this);
     this.handlePointerMoveBound = this.onPointerMove.bind(this);
     this.handlePointerUpBound = this.onPointerUp.bind(this);
+    this.handleWheelBound = this.onWheel.bind(this);
 
     const ist = getIndiaStandardTime();
     this.istClockLabel = ist.clockLabel;
@@ -521,7 +574,7 @@ export class BengaluruEngine {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 0.90;
     this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
     this.renderer.setSize(width, height);
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
@@ -534,26 +587,32 @@ export class BengaluruEngine {
     });
 
     this.scene = new THREE.Scene();
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    pmrem.dispose();
+    this.envMapTexture = buildOutdoorSkyEnvironment(this.renderer);
+    this.scene.environment = this.envMapTexture;
+    this.scene.environmentIntensity = 0.52;
 
-    this.camera = new THREE.PerspectiveCamera(62, width / height, 0.15, 1600);
+    this.camera = new THREE.PerspectiveCamera(62, width / height, 0.18, 2000);
 
     const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
     this.textures = createProceduralTextures(maxAniso);
     this.world = buildBengaluruWorld(this.scene, this.textures);
+    this.setupPostProcessing(width, height);
+    this.applyQualityTier(this.settings.graphicsQuality);
     this.buildColliderSpatialGrid();
     this.interiors = buildAllInteriors(this.scene);
     this.metroSim = buildMetroInterior(this.scene, this.textures);
 
-    // Spawn on real MG Road coordinate
+    // Spawn on real MG Road coordinate with rear third-person full-body camera framing
     const mg = getDistrictCenter('mg_road');
     this.playerX = mg.x - 6;
     this.playerZ = mg.z + 10;
     this.playerY = getFlyoverDeckY(this.playerX, this.playerZ);
-    this.currentCamPos.set(this.playerX - 5, this.playerY + 3, this.playerZ + 12);
-    this.currentLookAt.set(this.playerX, this.playerY + 1.5, this.playerZ);
+    this.currentCamPos.set(
+      this.playerX - Math.sin(this.playerHeading) * 3.95,
+      this.playerY + 1.88,
+      this.playerZ - Math.cos(this.playerHeading) * 3.95
+    );
+    this.currentLookAt.set(this.playerX, this.playerY + 1.12, this.playerZ);
 
     const prof = PROTAGONIST_PRESETS[this.playerCustom.protagonistId];
     this.playerRig = createDetailedHumanRig(
@@ -598,6 +657,7 @@ export class BengaluruEngine {
     window.addEventListener('keydown', this.handleKeyDownBound);
     window.addEventListener('keyup', this.handleKeyUpBound);
     this.renderer.domElement.addEventListener('pointerdown', this.handlePointerDownBound);
+    this.renderer.domElement.addEventListener('wheel', this.handleWheelBound, { passive: false });
     window.addEventListener('pointermove', this.handlePointerMoveBound);
     window.addEventListener('pointerup', this.handlePointerUpBound);
 
@@ -813,6 +873,74 @@ export class BengaluruEngine {
     });
   }
 
+  private setupPostProcessing(width: number, height: number): void {
+    if (this.isSoftwareGl) return;
+    try {
+      const composer = new EffectComposer(this.renderer);
+      const renderPass = new RenderPass(this.scene, this.camera);
+      const bloomPass = new UnrealBloomPass(new THREE.Vector2(width, height), 0.10, 0.28, 0.92);
+      const outputPass = new OutputPass();
+      composer.addPass(renderPass);
+      composer.addPass(bloomPass);
+      composer.addPass(outputPass);
+      this.composer = composer;
+      this.bloomPass = bloomPass;
+    } catch {
+      this.composer = null;
+      this.bloomPass = null;
+    }
+  }
+
+  private applyQualityTier(q: GameSettings['graphicsQuality']): void {
+    if (this.isSoftwareGl) return;
+    this.renderer.setPixelRatio(
+      q === 'low' ? 1 : q === 'medium' ? Math.min(window.devicePixelRatio, 1.35) : Math.min(window.devicePixelRatio, 2)
+    );
+    const shadowsOn = q !== 'low';
+    this.renderer.shadowMap.enabled = shadowsOn;
+    if (this.world?.sunLight && shadowsOn) {
+      const mapSize = q === 'ultra' ? 4096 : q === 'high' ? 3072 : 2048;
+      const frustum = q === 'ultra' ? 210 : q === 'high' ? 175 : 140;
+      const sl = this.world.sunLight;
+      if (sl.shadow.mapSize.width !== mapSize) {
+        sl.shadow.mapSize.set(mapSize, mapSize);
+        if (sl.shadow.map) {
+          sl.shadow.map.dispose();
+          sl.shadow.map = null;
+        }
+      }
+      sl.shadow.camera.left = -frustum;
+      sl.shadow.camera.right = frustum;
+      sl.shadow.camera.top = frustum;
+      sl.shadow.camera.bottom = -frustum;
+      sl.shadow.camera.updateProjectionMatrix();
+    }
+    this.camera.far = q === 'ultra' ? 2400 : q === 'high' ? 2000 : q === 'medium' ? 1600 : 1150;
+    this.camera.updateProjectionMatrix();
+    const w = this.container.clientWidth || window.innerWidth;
+    const h = this.container.clientHeight || window.innerHeight;
+    if (this.composer) {
+      this.composer.setPixelRatio(this.renderer.getPixelRatio());
+      this.composer.setSize(w, h);
+    }
+  }
+
+  private renderActiveScene(): void {
+    const useComposer =
+      !this.isSoftwareGl &&
+      this.composer !== null &&
+      (this.settings.graphicsQuality === 'high' || this.settings.graphicsQuality === 'ultra');
+    if (useComposer && this.composer) {
+      if (this.bloomPass) {
+        const isNight = this.timeOfDayHours < 6 || this.timeOfDayHours >= 19;
+        this.bloomPass.strength = isNight ? 0.24 : 0.09;
+      }
+      this.composer.render();
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
+  }
+
   private onResize(): void {
     if (this.disposed) return;
     const w = this.container.clientWidth || window.innerWidth;
@@ -820,6 +948,9 @@ export class BengaluruEngine {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
+    if (this.composer) {
+      this.composer.setSize(w, h);
+    }
   }
 
   private onKeyDown(e: KeyboardEvent): void {
@@ -876,6 +1007,14 @@ export class BengaluruEngine {
       this.isBlocking = true;
     } else if ((code === 'KeyZ' || code === 'AltLeft') && !this.studioActive && !this.activeVehicle) {
       this.triggerDodge();
+    } else if ((code === 'Minus' || code === 'NumpadSubtract') && !this.studioActive && !this.cityShowcaseActive) {
+      this.adjustCameraFraming(-0.4, 0);
+    } else if ((code === 'Equal' || code === 'NumpadAdd') && !this.studioActive && !this.cityShowcaseActive) {
+      this.adjustCameraFraming(0.4, 0);
+    } else if (code === 'BracketLeft' && !this.studioActive && !this.cityShowcaseActive) {
+      this.adjustCameraFraming(0, -0.14);
+    } else if (code === 'BracketRight' && !this.studioActive && !this.cityShowcaseActive) {
+      this.adjustCameraFraming(0, 0.14);
     }
   }
 
@@ -906,11 +1045,27 @@ export class BengaluruEngine {
     this.lastPointerY = e.clientY;
     const sens = 0.0045 * this.settings.cameraSensitivity;
     this.camYawOffset -= dx * sens;
-    this.camPitch = THREE.MathUtils.clamp(this.camPitch + dy * sens, 0.04, 0.85);
+    this.camPitch = THREE.MathUtils.clamp(this.camPitch + dy * sens, -0.22, 0.85);
   }
 
   private onPointerUp(): void {
     this.isDraggingCam = false;
+  }
+
+  private onWheel(e: WheelEvent): void {
+    if (!this.started || this.paused || this.studioActive || this.cityShowcaseActive) return;
+    if (this.activeVehicle && this.cameraMode === 'cockpit') return;
+    e.preventDefault();
+    this.adjustCameraFraming(Math.sign(e.deltaY) * 0.42, 0);
+  }
+
+  public adjustCameraFraming(distDelta: number, heightDelta: number): void {
+    if (distDelta !== 0) {
+      this.camDistanceOffset = THREE.MathUtils.clamp(this.camDistanceOffset + distDelta, -1.35, 3.8);
+    }
+    if (heightDelta !== 0) {
+      this.camHeightOffset = THREE.MathUtils.clamp(this.camHeightOffset + heightDelta, -0.45, 1.15);
+    }
   }
 
   public switchProtagonist(id: ProtagonistId): void {
@@ -977,6 +1132,13 @@ export class BengaluruEngine {
       : ['chase', 'closeup', 'cinematic'];
     const idx = modes.indexOf(this.cameraMode);
     this.cameraMode = modes[(idx + 1) % modes.length];
+    if (this.cameraMode === 'closeup') {
+      this.camYawOffset = Math.PI;
+      this.camPitch = 0.04;
+    } else {
+      this.camYawOffset = 0;
+      this.camPitch = 0.12;
+    }
     this.audio.setInteriorMuffled(this.cameraMode === 'cockpit' && !!this.activeVehicle);
     const label =
       this.cameraMode === 'cockpit'
@@ -1088,10 +1250,12 @@ export class BengaluruEngine {
   public toggleCloseupCamera(): void {
     if (this.activeVehicle) {
       this.cameraMode = this.cameraMode === 'cockpit' ? 'chase' : 'cockpit';
+      this.camYawOffset = 0;
       this.audio.setInteriorMuffled(this.cameraMode === 'cockpit');
     } else {
       this.cameraMode = this.cameraMode === 'closeup' ? 'chase' : 'closeup';
       this.camYawOffset = this.cameraMode === 'closeup' ? Math.PI : 0;
+      this.camPitch = this.cameraMode === 'closeup' ? 0.04 : 0.12;
       this.showToast(this.cameraMode === 'closeup' ? 'Close-Up Face Inspection Camera' : 'Third-Person Camera');
     }
     this.emitHud(true);
@@ -1855,6 +2019,18 @@ export class BengaluruEngine {
 
   public getCustomization(): PlayerCustomization {
     return { ...this.playerCustom };
+  }
+
+  public async loadExternalProtagonistGlb(glbUrl: string): Promise<boolean> {
+    if (this.disposed || !glbUrl) return false;
+    const profile = PROTAGONIST_PRESETS[this.playerCustom.protagonistId] || PROTAGONIST_PRESETS.arjun;
+    const targetH = 1.76 * (profile.heightScale ?? 1.0);
+    const attached = await attachExternalGlbToHumanRig(glbUrl, this.playerRig, targetH);
+    if (attached && !this.disposed) {
+      this.showToast('External rigged GLB protagonist loaded.');
+      this.emitHud(true);
+    }
+    return attached;
   }
 
   public applyVehicleTuning(tuning: VehicleTuning): void {
@@ -2967,11 +3143,7 @@ export class BengaluruEngine {
     }
 
     if (next.graphicsQuality && !this.isSoftwareGl) {
-      const q = next.graphicsQuality;
-      this.renderer.setPixelRatio(
-        q === 'low' ? 1 : q === 'medium' ? Math.min(window.devicePixelRatio, 1.25) : Math.min(window.devicePixelRatio, 2)
-      );
-      this.renderer.shadowMap.enabled = q !== 'low';
+      this.applyQualityTier(next.graphicsQuality);
     }
     this.audio.setSettings(this.settings.sfxOn, this.settings.radioOn);
     this.emitHud(true);
@@ -3182,9 +3354,10 @@ export class BengaluruEngine {
             : 11.0
           : this.timeOfDayHours;
 
+        const effectiveWeather = this.studioActive ? 'clear' : this.settings.weather;
         this.world.updateAtmosphere(
           effectiveHours,
-          this.studioActive ? 'clear' : this.settings.weather,
+          effectiveWeather,
           anchor.x,
           anchor.z,
           this.elapsed,
@@ -3192,9 +3365,28 @@ export class BengaluruEngine {
           () => this.audio.playThunder(),
           inPocket
         );
+        const effNight = effectiveHours < 6 || effectiveHours >= 19;
+        const effGolden = (effectiveHours >= 6 && effectiveHours < 8.5) || (effectiveHours >= 16.8 && effectiveHours < 19);
+        const effOvercast =
+          effectiveWeather === 'light_rain' ||
+          effectiveWeather === 'monsoon' ||
+          effectiveWeather === 'thunderstorm' ||
+          effectiveWeather === 'cloudy' ||
+          effectiveWeather === 'fog';
+        this.scene.environmentIntensity = inPocket
+          ? 0.45
+          : effNight
+          ? 0.16
+          : effOvercast
+          ? 0.36
+          : effGolden
+          ? 0.48
+          : 0.52;
+        this.renderer.toneMappingExposure = effNight ? 0.88 : effGolden ? 0.94 : 0.9;
         if (this.studioActive && this.studioLighting === 'softbox') {
           this.world.hemiLight.intensity = 1.45;
           this.world.sunLight.intensity = 1.55;
+          this.scene.environmentIntensity = 0.65;
         }
         this.updateCamera(dt);
 
@@ -3216,7 +3408,7 @@ export class BengaluruEngine {
         }
       }
 
-      this.renderer.render(this.scene, this.camera);
+      this.renderActiveScene();
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       if (this.renderError !== msg) {
@@ -5547,6 +5739,205 @@ export class BengaluruEngine {
     this.emitHud(true);
   }
 
+  private intersectSegmentExpandedBox(
+    ox: number,
+    oy: number,
+    oz: number,
+    dx: number,
+    dy: number,
+    dz: number,
+    minX: number,
+    maxX: number,
+    minY: number,
+    maxY: number,
+    minZ: number,
+    maxZ: number
+  ): number {
+    let tMin = 0;
+    let tMax = 1;
+
+    if (Math.abs(dx) < 1e-6) {
+      if (ox < minX || ox > maxX) return 2;
+    } else {
+      const invX = 1 / dx;
+      let t1 = (minX - ox) * invX;
+      let t2 = (maxX - ox) * invX;
+      if (t1 > t2) {
+        const tmp = t1;
+        t1 = t2;
+        t2 = tmp;
+      }
+      tMin = Math.max(tMin, t1);
+      tMax = Math.min(tMax, t2);
+      if (tMin > tMax) return 2;
+    }
+
+    if (Math.abs(dy) < 1e-6) {
+      if (oy < minY || oy > maxY) return 2;
+    } else {
+      const invY = 1 / dy;
+      let t1 = (minY - oy) * invY;
+      let t2 = (maxY - oy) * invY;
+      if (t1 > t2) {
+        const tmp = t1;
+        t1 = t2;
+        t2 = tmp;
+      }
+      tMin = Math.max(tMin, t1);
+      tMax = Math.min(tMax, t2);
+      if (tMin > tMax) return 2;
+    }
+
+    if (Math.abs(dz) < 1e-6) {
+      if (oz < minZ || oz > maxZ) return 2;
+    } else {
+      const invZ = 1 / dz;
+      let t1 = (minZ - oz) * invZ;
+      let t2 = (maxZ - oz) * invZ;
+      if (t1 > t2) {
+        const tmp = t1;
+        t1 = t2;
+        t2 = tmp;
+      }
+      tMin = Math.max(tMin, t1);
+      tMax = Math.min(tMax, t2);
+      if (tMin > tMax) return 2;
+    }
+
+    return tMin;
+  }
+
+  private resolveCameraCollision(
+    pivotX: number,
+    pivotY: number,
+    pivotZ: number,
+    camPos: THREE.Vector3,
+    minDist: number,
+    playerBaseY: number,
+    allowTerrainClamp: boolean
+  ): void {
+    const dx = camPos.x - pivotX;
+    const dy = camPos.y - pivotY;
+    const dz = camPos.z - pivotZ;
+    const totalDist = Math.hypot(dx, dy, dz);
+    if (totalDist < 0.05) return;
+
+    const pad = 0.4;
+    const cell = this.colliderCellSize;
+    const minSegX = Math.min(pivotX, camPos.x) - pad - 1.5;
+    const maxSegX = Math.max(pivotX, camPos.x) + pad + 1.5;
+    const minSegZ = Math.min(pivotZ, camPos.z) - pad - 1.5;
+    const maxSegZ = Math.max(pivotZ, camPos.z) + pad + 1.5;
+    const gx0 = Math.floor(minSegX / cell);
+    const gx1 = Math.floor(maxSegX / cell);
+    const gz0 = Math.floor(minSegZ / cell);
+    const gz1 = Math.floor(maxSegZ / cell);
+
+    _camRayChecked.clear();
+    let bestT = 1.0;
+
+    for (let gx = gx0; gx <= gx1; gx++) {
+      for (let gz = gz0; gz <= gz1; gz++) {
+        const bucket = this.colliderGrid.get(`${gx},${gz}`);
+        if (!bucket) continue;
+        for (const c of bucket) {
+          if (_camRayChecked.has(c)) continue;
+          _camRayChecked.add(c);
+          if (pivotY > c.height + 0.45 && camPos.y > c.height + 0.45) continue;
+
+          const cMinY = Math.min(pivotY, camPos.y) - 6.0;
+          const cMaxY = c.height + 0.35;
+          let hitT = 2;
+
+          if (
+            c.rotationY &&
+            Math.abs(c.rotationY) > 1e-4 &&
+            c.cx !== undefined &&
+            c.cz !== undefined &&
+            c.halfW !== undefined &&
+            c.halfD !== undefined
+          ) {
+            const cosR = Math.cos(c.rotationY);
+            const sinR = Math.sin(c.rotationY);
+            const relOx = pivotX - c.cx;
+            const relOz = pivotZ - c.cz;
+            const lox = relOx * cosR - relOz * sinR;
+            const loz = relOx * sinR + relOz * cosR;
+            const ldx = dx * cosR - dz * sinR;
+            const ldz = dx * sinR + dz * cosR;
+            hitT = this.intersectSegmentExpandedBox(
+              lox,
+              pivotY,
+              loz,
+              ldx,
+              dy,
+              ldz,
+              -(c.halfW + pad),
+              c.halfW + pad,
+              cMinY,
+              cMaxY,
+              -(c.halfD + pad),
+              c.halfD + pad
+            );
+          } else {
+            hitT = this.intersectSegmentExpandedBox(
+              pivotX,
+              pivotY,
+              pivotZ,
+              dx,
+              dy,
+              dz,
+              c.minX - pad,
+              c.maxX + pad,
+              cMinY,
+              cMaxY,
+              c.minZ - pad,
+              c.maxZ + pad
+            );
+          }
+
+          if (hitT > 0.02 && hitT < bestT) {
+            bestT = hitT;
+          }
+        }
+      }
+    }
+
+    if (bestT < 1.0) {
+      const safeDist = Math.max(minDist, totalDist * Math.max(0.05, bestT - 0.03));
+      const scale = Math.min(1.0, safeDist / totalDist);
+      camPos.set(pivotX + dx * scale, pivotY + dy * scale, pivotZ + dz * scale);
+    }
+
+    if (allowTerrainClamp) {
+      let maxGroundY = getGradedTerrainY(camPos.x, camPos.z);
+      for (let i = 1; i <= 4; i++) {
+        const u = 0.25 + (i / 4) * 0.75;
+        const sx = pivotX + (camPos.x - pivotX) * u;
+        const sz = pivotZ + (camPos.z - pivotZ) * u;
+        const gy = getGradedTerrainY(sx, sz);
+        if (gy > maxGroundY) maxGroundY = gy;
+      }
+      const floorClearY = maxGroundY + 0.45;
+      if (camPos.y < floorClearY) {
+        camPos.y = floorClearY;
+      }
+    }
+
+    if (!this.activeVehicle) {
+      const hDist = Math.hypot(camPos.x - pivotX, camPos.z - pivotZ);
+      if (hDist < 0.78 && camPos.y >= playerBaseY + 0.2 && camPos.y <= playerBaseY + 1.98) {
+        const pushScale = hDist > 0.01 ? 0.78 / hDist : 1;
+        if (hDist > 0.01) {
+          camPos.x = pivotX + (camPos.x - pivotX) * pushScale;
+          camPos.z = pivotZ + (camPos.z - pivotZ) * pushScale;
+        } else {
+          camPos.z = pivotZ - 0.78;
+        }
+      }
+    }
+  }
+
   private updateCamera(dt: number): void {
     const escortingCar =
       this.arrestStage === 'driving_to_station' ? this.arrestEscortVehicle : null;
@@ -5607,69 +5998,70 @@ export class BengaluruEngine {
     // Character Cinematography Studio Angles
     if (this.studioActive) {
       let yawRel = 0.55;
-      let dist = 2.25;
-      let camH = 1.48;
-      let lookH = 1.18;
+      let dist = 2.45;
+      let camH = 1.44;
+      let lookH = 1.15;
       let fov = 42;
 
       switch (this.studioAngle) {
         case 'front':
           yawRel = 0;
-          dist = 2.05;
-          camH = 1.45;
-          lookH = 1.2;
+          dist = 2.25;
+          camH = 1.42;
+          lookH = 1.14;
           break;
         case 'back':
           yawRel = Math.PI;
-          dist = 2.2;
-          camH = 1.45;
-          lookH = 1.15;
+          dist = 2.35;
+          camH = 1.42;
+          lookH = 1.12;
           break;
         case 'left_profile':
           yawRel = -Math.PI * 0.5;
-          dist = 1.85;
-          camH = 1.52;
-          lookH = 1.42;
+          dist = 2.05;
+          camH = 1.48;
+          lookH = 1.32;
           break;
         case 'right_profile':
           yawRel = Math.PI * 0.5;
-          dist = 1.85;
-          camH = 1.52;
-          lookH = 1.42;
+          dist = 2.05;
+          camH = 1.48;
+          lookH = 1.32;
           break;
         case 'face_closeup':
           yawRel = 0.14;
-          dist = 0.68;
-          camH = 1.66;
-          lookH = 1.62;
+          dist = 1.12;
+          camH = 1.62;
+          lookH = 1.56;
           fov = 34;
           break;
         case 'full_body':
           yawRel = 0.25;
-          dist = 3.25;
-          camH = 1.25;
-          lookH = 0.95;
+          dist = 3.35;
+          camH = 1.28;
+          lookH = 0.96;
           fov = 45;
           break;
         case 'three_quarter':
         default:
           yawRel = 0.62;
-          dist = 2.3;
-          camH = 1.48;
-          lookH = 1.22;
+          dist = 2.45;
+          camH = 1.44;
+          lookH = 1.16;
           break;
       }
 
       const ang = heading + yawRel + this.studioYawOffset + this.camYawOffset;
       _camDesired.set(px + Math.sin(ang) * dist, py + camH, pz + Math.cos(ang) * dist);
-      _v1.set(px, py + lookH, pz);
+      _camPivot.set(px, py + lookH, pz);
+      this.resolveCameraCollision(px, py + lookH, pz, _camDesired, 0.95, py, true);
 
       this.currentCamPos.x = THREE.MathUtils.damp(this.currentCamPos.x, _camDesired.x, 12, dt);
       this.currentCamPos.y = THREE.MathUtils.damp(this.currentCamPos.y, _camDesired.y, 12, dt);
       this.currentCamPos.z = THREE.MathUtils.damp(this.currentCamPos.z, _camDesired.z, 12, dt);
-      this.currentLookAt.x = THREE.MathUtils.damp(this.currentLookAt.x, _v1.x, 14, dt);
-      this.currentLookAt.y = THREE.MathUtils.damp(this.currentLookAt.y, _v1.y, 14, dt);
-      this.currentLookAt.z = THREE.MathUtils.damp(this.currentLookAt.z, _v1.z, 14, dt);
+      this.currentLookAt.x = THREE.MathUtils.damp(this.currentLookAt.x, _camPivot.x, 14, dt);
+      this.currentLookAt.y = THREE.MathUtils.damp(this.currentLookAt.y, _camPivot.y, 14, dt);
+      this.currentLookAt.z = THREE.MathUtils.damp(this.currentLookAt.z, _camPivot.z, 14, dt);
 
       this.camera.position.copy(this.currentCamPos);
       this.camera.lookAt(this.currentLookAt);
@@ -5754,16 +6146,43 @@ export class BengaluruEngine {
       return;
     }
 
+    const inStation = this.metroJourney.phase !== 'none';
+    const interiorPocket = this.activeInterior ? this.interiors.pockets[this.activeInterior] : null;
+    const inIndoor = inStation || !!interiorPocket;
+
     if (!this.activeVehicle && this.cameraMode === 'closeup') {
       const totalYaw = heading + this.camYawOffset;
-      _camDesired.set(px - Math.sin(totalYaw) * 0.85, py + 1.66, pz - Math.cos(totalYaw) * 0.85);
-      _v1.set(px, py + 1.6, pz);
+      const closeDist = THREE.MathUtils.clamp(1.42 + this.camDistanceOffset * 0.25, 1.08, 2.25);
+      const closeHeight = 1.56 + this.camHeightOffset * 0.15;
+      _camDesired.set(
+        px - Math.sin(totalYaw) * closeDist * Math.cos(this.camPitch),
+        py + closeHeight + Math.sin(this.camPitch) * closeDist * 0.4,
+        pz - Math.cos(totalYaw) * closeDist * Math.cos(this.camPitch)
+      );
+      _camPivot.set(px, py + 1.48, pz);
+      this.resolveCameraCollision(px, py + 1.48, pz, _camDesired, 1.02, py, !inIndoor);
+
       this.currentCamPos.x = THREE.MathUtils.damp(this.currentCamPos.x, _camDesired.x, 12, dt);
       this.currentCamPos.y = THREE.MathUtils.damp(this.currentCamPos.y, _camDesired.y, 12, dt);
       this.currentCamPos.z = THREE.MathUtils.damp(this.currentCamPos.z, _camDesired.z, 12, dt);
-      this.currentLookAt.x = THREE.MathUtils.damp(this.currentLookAt.x, _v1.x, 14, dt);
-      this.currentLookAt.y = THREE.MathUtils.damp(this.currentLookAt.y, _v1.y, 14, dt);
-      this.currentLookAt.z = THREE.MathUtils.damp(this.currentLookAt.z, _v1.z, 14, dt);
+
+      if (inStation) {
+        const b = this.metroSim.getStationCameraBounds(px, py, pz);
+        this.currentCamPos.x = THREE.MathUtils.clamp(this.currentCamPos.x, b.minX, b.maxX);
+        this.currentCamPos.y = THREE.MathUtils.clamp(this.currentCamPos.y, b.minY, b.maxY);
+        this.currentCamPos.z = THREE.MathUtils.clamp(this.currentCamPos.z, b.minZ, b.maxZ);
+      } else if (interiorPocket) {
+        const b = interiorPocket.bounds;
+        this.currentCamPos.x = THREE.MathUtils.clamp(this.currentCamPos.x, b.minX, b.maxX);
+        this.currentCamPos.y = THREE.MathUtils.clamp(this.currentCamPos.y, b.minY, b.maxY);
+        this.currentCamPos.z = THREE.MathUtils.clamp(this.currentCamPos.z, b.minZ, b.maxZ);
+      } else {
+        this.resolveCameraCollision(px, py + 1.48, pz, this.currentCamPos, 1.02, py, true);
+      }
+
+      this.currentLookAt.x = THREE.MathUtils.damp(this.currentLookAt.x, _camPivot.x, 14, dt);
+      this.currentLookAt.y = THREE.MathUtils.damp(this.currentLookAt.y, _camPivot.y, 14, dt);
+      this.currentLookAt.z = THREE.MathUtils.damp(this.currentLookAt.z, _camPivot.z, 14, dt);
       this.camera.position.copy(this.currentCamPos);
       this.camera.lookAt(this.currentLookAt);
       this.camera.fov = THREE.MathUtils.damp(this.camera.fov, 38, 6, dt);
@@ -5771,47 +6190,46 @@ export class BengaluruEngine {
       return;
     }
 
-    const inStation = this.metroJourney.phase !== 'none';
-    const interiorPocket = this.activeInterior ? this.interiors.pockets[this.activeInterior] : null;
-    const inIndoor = inStation || !!interiorPocket;
-
     const totalYaw = heading + this.camYawOffset;
     const isCinematic = this.cameraMode === 'cinematic';
     const dist = camVehicle
-      ? camVehicle.kind === 'bmtc'
-        ? 14.5
-        : isCinematic
-        ? 7.2
-        : 9.8
+      ? THREE.MathUtils.clamp(
+          (camVehicle.kind === 'bmtc' ? 14.5 : isCinematic ? 7.2 : 9.8) + this.camDistanceOffset * 1.4,
+          4.8,
+          20.0
+        )
       : inIndoor
       ? inStation
-        ? 3.45
-        : 2.75
-      : isCinematic
-      ? 3.8
-      : 5.4;
+        ? THREE.MathUtils.clamp(3.35 + this.camDistanceOffset * 0.4, 2.2, 4.8)
+        : THREE.MathUtils.clamp(2.65 + this.camDistanceOffset * 0.35, 1.8, 3.8)
+      : THREE.MathUtils.clamp(
+          (isCinematic ? 3.15 : 3.95) + this.camDistanceOffset,
+          2.35,
+          7.6
+        );
     const heightOffset = camVehicle
-      ? isCinematic
-        ? 1.4
-        : 3.2
+      ? THREE.MathUtils.clamp((isCinematic ? 1.4 : 3.1) + this.camHeightOffset, 0.9, 5.2)
       : inIndoor
-      ? 1.55
-      : isCinematic
-      ? 1.2
-      : 2.1;
+      ? THREE.MathUtils.clamp(1.42 + this.camHeightOffset * 0.4, 1.0, 2.2)
+      : THREE.MathUtils.clamp((isCinematic ? 1.32 : 1.48) + this.camHeightOffset, 0.95, 2.75);
+    const lookTargetY = py + (camVehicle ? 1.45 : isCinematic ? 1.16 : 1.12);
 
-    _camDesired.set(
+    _camIdeal.set(
       px - Math.sin(totalYaw) * dist * Math.cos(this.camPitch),
       py + heightOffset + Math.sin(this.camPitch) * dist,
       pz - Math.cos(totalYaw) * dist * Math.cos(this.camPitch)
     );
-    _v1.set(px, py + (camVehicle ? 1.45 : 1.42), pz);
+    _camPivot.set(px, lookTargetY, pz);
 
-    this.currentCamPos.x = THREE.MathUtils.damp(this.currentCamPos.x, _camDesired.x, 8.5, dt);
-    this.currentCamPos.y = THREE.MathUtils.damp(this.currentCamPos.y, _camDesired.y, 7.5, dt);
-    this.currentCamPos.z = THREE.MathUtils.damp(this.currentCamPos.z, _camDesired.z, 8.5, dt);
+    if (!inIndoor) {
+      this.resolveCameraCollision(px, lookTargetY, pz, _camIdeal, camVehicle ? 2.4 : 1.05, py, true);
+    }
 
-    // Strictly clamp camera inside station / train / interior walls so it can never clip behind walls!
+    this.currentCamPos.x = THREE.MathUtils.damp(this.currentCamPos.x, _camIdeal.x, 10, dt);
+    this.currentCamPos.y = THREE.MathUtils.damp(this.currentCamPos.y, _camIdeal.y, 9, dt);
+    this.currentCamPos.z = THREE.MathUtils.damp(this.currentCamPos.z, _camIdeal.z, 10, dt);
+
+    // Strictly clamp camera inside station / train / interior walls or outside open-world buildings/pillars/terrain
     if (inStation) {
       const b = this.metroSim.getStationCameraBounds(px, py, pz);
       this.currentCamPos.x = THREE.MathUtils.clamp(this.currentCamPos.x, b.minX, b.maxX);
@@ -5822,17 +6240,19 @@ export class BengaluruEngine {
       this.currentCamPos.x = THREE.MathUtils.clamp(this.currentCamPos.x, b.minX, b.maxX);
       this.currentCamPos.y = THREE.MathUtils.clamp(this.currentCamPos.y, b.minY, b.maxY);
       this.currentCamPos.z = THREE.MathUtils.clamp(this.currentCamPos.z, b.minZ, b.maxZ);
+    } else {
+      this.resolveCameraCollision(px, lookTargetY, pz, this.currentCamPos, camVehicle ? 2.4 : 1.05, py, true);
     }
 
-    this.currentLookAt.x = THREE.MathUtils.damp(this.currentLookAt.x, _v1.x, 12, dt);
-    this.currentLookAt.y = THREE.MathUtils.damp(this.currentLookAt.y, _v1.y, 12, dt);
-    this.currentLookAt.z = THREE.MathUtils.damp(this.currentLookAt.z, _v1.z, 12, dt);
+    this.currentLookAt.x = THREE.MathUtils.damp(this.currentLookAt.x, _camPivot.x, 14, dt);
+    this.currentLookAt.y = THREE.MathUtils.damp(this.currentLookAt.y, _camPivot.y, 14, dt);
+    this.currentLookAt.z = THREE.MathUtils.damp(this.currentLookAt.z, _camPivot.z, 14, dt);
 
     this.camera.position.copy(this.currentCamPos);
     this.camera.lookAt(this.currentLookAt);
 
     const speedRatio = this.activeVehicle ? Math.min(1, Math.abs(this.activeVehicle.speed) / 55) : 0;
-    const targetFov = (isCinematic ? 54 : inIndoor ? 64 : 60) + speedRatio * 14;
+    const targetFov = (isCinematic ? 50 : inIndoor ? 62 : 58) + speedRatio * 14;
     if (Math.abs(this.camera.fov - targetFov) > 0.05) {
       this.camera.fov = THREE.MathUtils.damp(this.camera.fov, targetFov, 5, dt);
       this.camera.updateProjectionMatrix();
@@ -6180,7 +6600,7 @@ export class BengaluruEngine {
 
   public captureScreenshotDataUrl(): string | null {
     if (this.disposed || !this.renderer) return null;
-    this.renderer.render(this.scene, this.camera);
+    this.renderActiveScene();
     try {
       return this.renderer.domElement.toDataURL('image/png');
     } catch {
@@ -6195,6 +6615,8 @@ export class BengaluruEngine {
     window.removeEventListener('resize', this.handleResizeBound);
     window.removeEventListener('keydown', this.handleKeyDownBound);
     window.removeEventListener('keyup', this.handleKeyUpBound);
+    this.renderer.domElement.removeEventListener('pointerdown', this.handlePointerDownBound);
+    this.renderer.domElement.removeEventListener('wheel', this.handleWheelBound);
     window.removeEventListener('pointermove', this.handlePointerMoveBound);
     window.removeEventListener('pointerup', this.handlePointerUpBound);
     this.cleanupNammaYatriDriver();
@@ -6203,6 +6625,14 @@ export class BengaluruEngine {
     for (const npc of this.npcs) disposeHumanRig(npc.rig);
     this.audio.dispose();
     this.textures.dispose();
+    if (this.envMapTexture) {
+      this.envMapTexture.dispose();
+      this.envMapTexture = null;
+    }
+    if (this.composer) {
+      this.composer.dispose();
+      this.composer = null;
+    }
     this.scene.traverse((obj) => {
       if (obj instanceof THREE.Mesh) {
         obj.geometry.dispose();

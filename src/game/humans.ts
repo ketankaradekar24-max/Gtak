@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { stepExternalGlbAnimation } from './characterLoader';
 import { ClothSolver, ClothUpdateContext } from './cloth';
 import { SkinMaps, TextureBundle } from './textures';
 import {
@@ -140,6 +141,11 @@ export interface HumanRig {
   blinkTimer: number;
   blinkAmount: number;
   baseHeight: number;
+  isExternalGlb?: boolean;
+  externalRoot?: THREE.Object3D;
+  externalMixer?: THREE.AnimationMixer;
+  externalActions?: Partial<Record<string, THREE.AnimationAction>>;
+  externalActiveAction?: string;
 }
 
 const FACE_PRESETS: Record<
@@ -648,9 +654,10 @@ function buildSculptedHand(side: -1 | 1, skinMat: THREE.Material): THREE.Group {
 function buildContouredShoe(colorHex: string): THREE.Group {
   const g = new THREE.Group();
   const upperMat = new THREE.MeshPhysicalMaterial({ color: colorHex, roughness: 0.42, clearcoat: 0.25 });
+  const midsoleMat = new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.65 });
   const soleMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.85 });
 
-  // Sculpted sneaker/oxford vamp + curved toe box (lathe/deformed sphere, never a box!)
+  // Sculpted sneaker/oxford vamp + curved toe box + off-white sneaker midsole rim
   const upperGeo = new THREE.SphereGeometry(0.065, 16, 12);
   const pos = upperGeo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
@@ -663,15 +670,20 @@ function buildContouredShoe(colorHex: string): THREE.Group {
   }
   upperGeo.computeVertexNormals();
   const upper = new THREE.Mesh(upperGeo, upperMat);
-  upper.position.set(0, -0.024, 0);
+  upper.position.set(0, -0.022, 0);
   upper.castShadow = true;
 
-  const soleGeo = new THREE.CylinderGeometry(0.052, 0.056, 0.022, 16);
-  soleGeo.scale(0.95, 1, 2.25);
-  const sole = new THREE.Mesh(soleGeo, soleMat);
-  sole.position.set(0, -0.042, 0.04);
+  const midsoleGeo = new THREE.CylinderGeometry(0.051, 0.054, 0.015, 16);
+  midsoleGeo.scale(0.95, 1, 2.22);
+  const midsole = new THREE.Mesh(midsoleGeo, midsoleMat);
+  midsole.position.set(0, -0.036, 0.04);
 
-  g.add(upper, sole);
+  const soleGeo = new THREE.CylinderGeometry(0.053, 0.057, 0.012, 16);
+  soleGeo.scale(0.96, 1, 2.26);
+  const sole = new THREE.Mesh(soleGeo, soleMat);
+  sole.position.set(0, -0.048, 0.04);
+
+  g.add(upper, midsole, sole);
   return g;
 }
 
@@ -920,6 +932,8 @@ export function createDetailedHumanRig(cfg: HumanBuildConfig, textures: TextureB
   const bodyMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
     map: fabricTex,
+    normalMap: textures.fabricNormal,
+    normalScale: new THREE.Vector2(0.45, 0.45),
     roughness: cfg.outfitStyle === 'suit' ? 0.68 : 0.78,
     metalness: 0.04,
   });
@@ -1098,15 +1112,45 @@ export function createDetailedHumanRig(cfg: HumanBuildConfig, textures: TextureB
   chainGroup.visible = !!cfg.chain;
   chest.add(chainGroup);
 
+  // Sculpted Multi-Part Tech Backpack (main shell + front zippered pocket + shoulder straps + grab handle)
   const backpack = new THREE.Group();
-  const packGeo = new THREE.SphereGeometry(0.145, 14, 12);
-  packGeo.scale(0.95, 1.32, 0.55);
-  const packBody = new THREE.Mesh(
-    packGeo,
-    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.82 })
-  );
-  packBody.position.set(0, 0.05 * hScale, -0.155);
-  backpack.add(packBody);
+  const packMat = new THREE.MeshStandardMaterial({
+    color: 0x1e293b,
+    normalMap: textures.fabricNormal,
+    normalScale: new THREE.Vector2(0.4, 0.4),
+    roughness: 0.78,
+  });
+  const packTrimMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6 });
+  const packGeo = new THREE.BoxGeometry(0.26, 0.36, 0.14, 4, 4, 3);
+  const pPos = packGeo.attributes.position;
+  for (let i = 0; i < pPos.count; i++) {
+    const px = pPos.getX(i);
+    const py = pPos.getY(i);
+    const pz = pPos.getZ(i);
+    // Taper top & round edges softly
+    const topTaper = py > 0.08 ? 0.88 : 1.0;
+    const edgePinch = 1 - Math.pow(Math.abs(px) / 0.14, 2) * 0.12;
+    pPos.setXYZ(i, px * topTaper, py, pz * edgePinch);
+  }
+  packGeo.computeVertexNormals();
+  const packBody = new THREE.Mesh(packGeo, packMat);
+  packBody.position.set(0, 0.06 * hScale, -0.17);
+  packBody.castShadow = true;
+  const frontPocket = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.18, 0.05), packTrimMat);
+  frontPocket.position.set(0, -0.02 * hScale, -0.245);
+  const topLoop = new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.006, 6, 12, Math.PI), packTrimMat);
+  topLoop.position.set(0, 0.25 * hScale, -0.155);
+  [-1, 1].forEach((side) => {
+    const strapCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(side * 0.09, 0.21 * hScale, -0.12),
+      new THREE.Vector3(side * 0.125 * wScale, 0.23 * hScale, 0.01),
+      new THREE.Vector3(side * 0.125 * wScale, 0.09 * hScale, 0.11),
+      new THREE.Vector3(side * 0.13 * wScale, -0.06 * hScale, -0.06),
+    ]);
+    const strap = new THREE.Mesh(new THREE.TubeGeometry(strapCurve, 10, 0.012, 6, false), packTrimMat);
+    backpack.add(strap);
+  });
+  backpack.add(packBody, frontPocket, topLoop);
   backpack.visible = cfg.backpack;
   chest.add(backpack);
 
@@ -1301,6 +1345,8 @@ export function createDetailedHumanRig(cfg: HumanBuildConfig, textures: TextureB
   const clothMat = new THREE.MeshStandardMaterial({
     color: cfg.isSaree ? cfg.shirtColor : isOuter ? cfg.jacketColor : cfg.shirtColor,
     map: fabricTex,
+    normalMap: textures.fabricNormal,
+    normalScale: new THREE.Vector2(0.45, 0.45),
     roughness: 0.78,
     side: THREE.DoubleSide,
   });
@@ -1330,6 +1376,8 @@ export function createDetailedHumanRig(cfg: HumanBuildConfig, textures: TextureB
         material: new THREE.MeshStandardMaterial({
           color: cfg.shirtColor,
           map: textures.silkSareeFabric,
+          normalMap: textures.fabricNormal,
+          normalScale: new THREE.Vector2(0.35, 0.35),
           roughness: 0.65,
           side: THREE.DoubleSide,
         }),
@@ -1410,6 +1458,7 @@ export function createDetailedHumanRig(cfg: HumanBuildConfig, textures: TextureB
 }
 
 export function disposeHumanRig(rig: HumanRig): void {
+  rig.externalMixer?.stopAllAction();
   rig.skinMaps.dispose();
   rig.irisTex.dispose();
   rig.group.traverse((obj) => {
@@ -1570,6 +1619,11 @@ export function createArchetypeHuman(
 export function updateHumanAnimation(rig: HumanRig, p: HumanAnimParams): void {
   const { pose, speedNorm, stridePhase, elapsed, dt, expression, lookYaw, lookPitch, holdingUmbrella } = p;
 
+  if (rig.isExternalGlb && rig.externalMixer) {
+    stepExternalGlbAnimation(rig, pose, speedNorm, dt);
+    return;
+  }
+
   // Natural blinking cycle
   rig.blinkTimer -= dt;
   if (rig.blinkTimer <= 0) {
@@ -1682,13 +1736,15 @@ export function updateHumanAnimation(rig: HumanRig, p: HumanAnimParams): void {
 
     // True leg-flexion hip-drop so feet remain firmly planted instead of floating
     const maxFlex = Math.max(Math.abs(lHipX), Math.abs(rHipX));
-    pelvisY -= (1 - Math.cos(maxFlex * 0.55)) * 0.36;
-    pelvisY += Math.abs(c) * 0.028 * (0.4 + speedNorm);
+    pelvisY -= (1 - Math.cos(maxFlex * 0.55)) * 0.34;
+    pelvisY += Math.abs(c) * 0.022 * (0.4 + speedNorm);
 
-    lShX = s * amp * (isVikram ? 0.82 : 0.72);
-    rShX = -s * amp * (isVikram ? 0.82 : 0.72);
-    lElbX = -0.32 - Math.max(0, s) * 0.42;
-    rElbX = -0.32 - Math.max(0, -s) * 0.42;
+    lShX = s * amp * (isVikram ? 0.76 : 0.66);
+    rShX = -s * amp * (isVikram ? 0.76 : 0.66);
+    lShZ = 0.05;
+    rShZ = -0.05;
+    lElbX = -0.26 - Math.max(0, s) * 0.38;
+    rElbX = -0.26 - Math.max(0, -s) * 0.38;
   } else if (pose === 'jump') {
     pelvisY = 0.91 * rig.baseHeight;
     spinePitch = 0.12;
