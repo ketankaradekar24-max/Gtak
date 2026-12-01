@@ -1,8 +1,11 @@
+import metroJson from '../../data/metro_network.json';
 import { GeoJsonWorldPartitionImporter } from './GeoJsonWorldPartition';
 import {
   BENGALURU_GEO_LOCATIONS,
   BENGALURU_OSM_GEOJSON,
   getBengaluruTerrainY,
+  haversineMeters,
+  latLonToGeo1m,
   latLonToWorld,
 } from './bengaluruGeo';
 import {
@@ -28,6 +31,7 @@ import {
   VehicleKind,
   WaterZone,
   WeaponKind,
+  WorldMode,
 } from './types';
 
 export const WORLD_HALF_SIZE = 2350;
@@ -188,69 +192,264 @@ export function getNearestPoliceStation(x: number, z: number): PoliceStationDef 
   return best;
 }
 
-export function computeBmrclMetroFare(stops: number, smartCard: boolean): number {
-  const s = Math.max(1, stops);
-  const base = s <= 2 ? 10 : s <= 4 ? 20 : s <= 6 ? 30 : s <= 9 ? 40 : s <= 12 ? 50 : 60;
+export const METRO_LINE_COLORS: Record<MetroLineId, string> = {
+  purple: '#7546A8',
+  green: '#168B4B',
+  yellow: '#E8BD16',
+  pink: '#E94E9B',
+  blue: '#39A9DB',
+};
+
+export const METRO_DEPOTS = ((metroJson as unknown as {
+  depots?: Array<{
+    id: string;
+    name: string;
+    line: MetroLineId;
+    status: MetroStatus;
+    lat: number;
+    lon: number;
+    worldX: number;
+    worldZ: number;
+    sectorId: string;
+  }>;
+}).depots || []);
+
+export function getStationWorldXZ(
+  st: Pick<MetroStationDef, 'x' | 'z' | 'geo1mX' | 'geo1mZ'>,
+  worldMode: WorldMode
+): { x: number; z: number } {
+  if (worldMode === 'geo_1m' && typeof st.geo1mX === 'number' && typeof st.geo1mZ === 'number') {
+    return { x: st.geo1mX, z: st.geo1mZ };
+  }
+  return { x: st.x, z: st.z };
+}
+
+export function calculateDistanceKmBmrclFare(distanceKm: number, smartCard: boolean): number {
+  const d = Math.max(0.5, distanceKm);
+  const base =
+    d <= 2
+      ? 10
+      : d <= 4
+      ? 20
+      : d <= 6
+      ? 30
+      : d <= 8
+      ? 40
+      : d <= 10
+      ? 50
+      : d <= 15
+      ? 60
+      : d <= 20
+      ? 70
+      : d <= 25
+      ? 80
+      : 90;
   return smartCard ? Math.max(10, Math.round(base * 0.95)) : base;
 }
 
-function mkMetro(
-  id: string,
-  name: string,
-  kannadaName: string,
-  line: MetroLineId,
-  order: number,
-  status: MetroStatus,
-  elevated: boolean,
-  lat: number,
-  lon: number,
-  interchangeWith?: MetroLineId[]
-): MetroStationDef {
-  const p = latLonToWorld(lat, lon);
-  return { id, name, kannadaName, line, order, status, elevated, lat, lon, x: p.x, z: p.z, interchangeWith };
+export function computeBmrclMetroFare(stops: number, smartCard: boolean): number {
+  const s = Math.max(1, stops);
+  return calculateDistanceKmBmrclFare(s * 1.18, smartCard);
 }
 
-export const METRO_STATIONS: MetroStationDef[] = [
-  // Purple Line (Operational)
-  mkMetro('mp_vijayanagar', 'Vijayanagar Metro', 'ವಿಜಯನಗರ ಮೆಟ್ರೋ', 'purple', 1, 'operational', true, 12.9719, 77.533),
-  mkMetro('mp_majestic', 'Nadaprabhu Kempegowda (Majestic)', 'ಮೆಜೆಸ್ಟಿಕ್ ಮೆಟ್ರೋ', 'purple', 2, 'operational', false, 12.9778, 77.5713, ['green']),
-  mkMetro('mp_vidhana', 'Dr. B.R. Ambedkar (Vidhana Soudha)', 'ವಿಧಾನ ಸೌಧ ಮೆಟ್ರೋ', 'purple', 3, 'operational', false, 12.9797, 77.5912),
-  mkMetro('mp_mg_road', 'MG Road Metro', 'ಎಂ.ಜಿ ರಸ್ತೆ ಮೆಟ್ರೋ', 'purple', 4, 'operational', true, 12.9756, 77.6066, ['pink']),
-  mkMetro('mp_trinity', 'Trinity Metro', 'ಟ್ರಿನಿಟಿ ಮೆಟ್ರೋ', 'purple', 5, 'operational', true, 12.9735, 77.6202),
-  mkMetro('mp_indiranagar', 'Indiranagar Metro', 'ಇಂದಿರಾನಗರ ಮೆಟ್ರೋ', 'purple', 6, 'operational', true, 12.9784, 77.6408),
-  mkMetro('mp_baiyappanahalli', 'Baiyappanahalli Metro', 'ಬೈಯಪ್ಪನಹಳ್ಳಿ ಮೆಟ್ರೋ', 'purple', 7, 'operational', true, 12.9908, 77.6525),
-  mkMetro('mp_kr_puram', 'KR Puram Metro', 'ಕೆ.ಆರ್ ಪುರಂ ಮೆಟ್ರೋ', 'purple', 8, 'operational', true, 13.0012, 77.6961, ['blue']),
-  mkMetro('mp_whitefield', 'Whitefield (Kadugodi) Metro', 'ವೈಟ್‌ಫೀಲ್ಡ್ ಮೆಟ್ರೋ', 'purple', 9, 'operational', true, 12.985, 77.7365),
+export interface MetroComputedRoute {
+  stations: MetroStationDef[];
+  stops: number;
+  distanceKm: number;
+  fare: number;
+  smartCardFare: number;
+  lines: MetroLineId[];
+  interchanges: string[];
+  estimatedMin: number;
+}
 
-  // Green Line (Operational)
-  mkMetro('mg_yeshwanthpur', 'Yeshwanthpur Metro', 'ಯಶವಂತಪುರ ಮೆಟ್ರೋ', 'green', 1, 'operational', true, 13.0285, 77.5409),
-  mkMetro('mg_rajajinagar', 'Rajajinagar Metro', 'ರಾಜಾಜಿನಗರ ಮೆಟ್ರೋ', 'green', 2, 'operational', true, 12.9982, 77.553),
-  mkMetro('mg_majestic', 'Majestic Green Interchange', 'ಮೆಜೆಸ್ಟಿಕ್ ಗ್ರೀನ್', 'green', 3, 'operational', false, 12.9778, 77.5713, ['purple']),
-  mkMetro('mg_kr_market', 'KR Market Metro', 'ಕೆ.ಆರ್ ಮಾರುಕಟ್ಟೆ ಮೆಟ್ರೋ', 'green', 4, 'operational', false, 12.9633, 77.5764),
-  mkMetro('mg_lalbagh', 'Lalbagh Metro', 'ಲಾಲ್‌ಬಾಗ್ ಮೆಟ್ರೋ', 'green', 5, 'operational', true, 12.9507, 77.5848),
-  mkMetro('mg_jayanagar', 'Jayanagar Metro', 'ಜಯನಗರ ಮೆಟ್ರೋ', 'green', 6, 'operational', true, 12.9299, 77.5838),
-  mkMetro('mg_rv_road', 'Rashtreeya Vidyalaya Road', 'ಆರ್.ವಿ ರಸ್ತೆ ಮೆಟ್ರೋ', 'green', 7, 'operational', true, 12.9218, 77.5801, ['yellow']),
-  mkMetro('mg_jp_nagar', 'JP Nagar Metro', 'ಜೆ.ಪಿ ನಗರ ಮೆಟ್ರೋ', 'green', 8, 'operational', true, 12.9063, 77.5857),
+export function computeMetroRoute(
+  fromId: string,
+  toId: string,
+  stations: MetroStationDef[] = METRO_STATIONS
+): MetroComputedRoute | null {
+  const operational = stations.filter((s) => s.status === 'operational');
+  const start = operational.find((s) => s.id === fromId);
+  const end = operational.find((s) => s.id === toId);
+  if (!start || !end) return null;
+  if (start.id === end.id) {
+    return {
+      stations: [start],
+      stops: 0,
+      distanceKm: 0,
+      fare: 10,
+      smartCardFare: 10,
+      lines: [start.line],
+      interchanges: [],
+      estimatedMin: 0,
+    };
+  }
 
-  // Yellow Line (Operational RV Road – Bommasandra)
-  mkMetro('my_rv_road', 'RV Road Yellow Terminal', 'ಆರ್.ವಿ ರಸ್ತೆ ಯೆಲ್ಲೋ', 'yellow', 1, 'operational', true, 12.9218, 77.5801, ['green']),
-  mkMetro('my_jayadeva', 'Jayadeva Hospital Interchange', 'ಜಯದೇವ ಮೆಟ್ರೋ', 'yellow', 2, 'operational', true, 12.9165, 77.6001, ['pink']),
-  mkMetro('my_silk_board', 'Central Silk Board Metro', 'ಸಿಲ್ಕ್ ಬೋರ್ಡ್ ಮೆಟ್ರೋ', 'yellow', 3, 'operational', true, 12.9177, 77.6233, ['blue']),
-  mkMetro('my_ecity', 'Electronic City Metro', 'ಎಲೆಕ್ಟ್ರಾನಿಕ್ ಸಿಟಿ ಮೆಟ್ರೋ', 'yellow', 4, 'operational', true, 12.8452, 77.6602),
-  mkMetro('my_bommasandra', 'Bommasandra Metro', 'ಬೊಮ್ಮಸಂದ್ರ ಮೆಟ್ರೋ', 'yellow', 5, 'operational', true, 12.8152, 77.6911),
+  const byId = new Map<string, MetroStationDef>();
+  const adj = new Map<string, Array<{ to: string; weightKm: number; trackKm: number; isTransfer: boolean }>>();
+  operational.forEach((s) => {
+    byId.set(s.id, s);
+    adj.set(s.id, []);
+  });
 
-  // Pink Line (Under Construction)
-  mkMetro('mpk_bannerghatta', 'Kalena Agrahara (Const.)', 'ಕಾಳೇನ ಅಗ್ರಹಾರ (ನಿರ್ಮಾಣ)', 'pink', 1, 'under_construction', true, 12.8959, 77.5994),
-  mkMetro('mpk_shivajinagar', 'Shivajinagar UG (Const.)', 'ಶಿವಾಜಿನಗರ (ನಿರ್ಮಾಣ)', 'pink', 2, 'under_construction', false, 12.9857, 77.6057),
-  mkMetro('mpk_cantonment', 'Cantonment UG (Const.)', 'ಕಂಟೋನ್ಮೆಂಟ್ (ನಿರ್ಮಾಣ)', 'pink', 3, 'under_construction', false, 12.9936, 77.5981),
-  mkMetro('mpk_nagawara', 'Nagawara (Const.)', 'ನಾಗವಾರ (ನಿರ್ಮಾಣ)', 'pink', 4, 'under_construction', false, 13.0445, 77.643, ['blue']),
+  // Adjacent stations along same corridor
+  (['purple', 'green', 'yellow', 'pink', 'blue'] as MetroLineId[]).forEach((line) => {
+    const lineList = operational.filter((s) => s.line === line).sort((a, b) => a.order - b.order);
+    for (let i = 0; i < lineList.length - 1; i++) {
+      const a = lineList[i];
+      const b = lineList[i + 1];
+      if (Math.abs(b.order - a.order) > 1) continue;
+      const distKm = Math.max(0.45, haversineMeters(a.lat, a.lon, b.lat, b.lon) / 1000);
+      adj.get(a.id)!.push({ to: b.id, weightKm: distKm, trackKm: distKm, isTransfer: false });
+      adj.get(b.id)!.push({ to: a.id, weightKm: distKm, trackKm: distKm, isTransfer: false });
+    }
+  });
 
-  // Blue Line (Under Construction)
-  mkMetro('mbl_bellandur', 'Bellandur ORR (Const.)', 'ಬೆಳ್ಳಂದೂರು (ನಿರ್ಮಾಣ)', 'blue', 1, 'under_construction', true, 12.9279, 77.6762),
-  mkMetro('mbl_marathahalli', 'Marathahalli (Const.)', 'ಮಾರತ್ತಹಳ್ಳಿ (ನಿರ್ಮಾಣ)', 'blue', 2, 'under_construction', true, 12.9591, 77.6974),
-  mkMetro('mbl_hebbal', 'Hebbal ORR (Const.)', 'ಹೆಬ್ಬಾಳ (ನಿರ್ಮಾಣ)', 'blue', 3, 'under_construction', true, 13.0358, 77.597),
-  mkMetro('mbl_kia', 'KIA Airport Terminal (Const.)', 'ವಿಮಾನ ನಿಲ್ದಾಣ (ನಿರ್ಮಾಣ)', 'blue', 4, 'under_construction', true, 13.1986, 77.7066),
-];
+  // Interchange links between operational lines at shared hubs
+  for (let i = 0; i < operational.length; i++) {
+    for (let j = i + 1; j < operational.length; j++) {
+      const a = operational[i];
+      const b = operational[j];
+      if (a.line === b.line) continue;
+      const mentionsOther =
+        Boolean(a.interchangeWith?.includes(b.line)) && Boolean(b.interchangeWith?.includes(a.line));
+      const dMeters = haversineMeters(a.lat, a.lon, b.lat, b.lon);
+      if (mentionsOther && dMeters < 450) {
+        adj.get(a.id)!.push({ to: b.id, weightKm: 0.45, trackKm: 0, isTransfer: true });
+        adj.get(b.id)!.push({ to: a.id, weightKm: 0.45, trackKm: 0, isTransfer: true });
+      }
+    }
+  }
+
+  // Dijkstra
+  const distCost = new Map<string, number>();
+  const realKm = new Map<string, number>();
+  const parent = new Map<string, string | null>();
+  const visited = new Set<string>();
+  distCost.set(start.id, 0);
+  realKm.set(start.id, 0);
+  parent.set(start.id, null);
+
+  while (true) {
+    let cur: string | null = null;
+    let best = Infinity;
+    for (const [id, c] of distCost) {
+      if (!visited.has(id) && c < best) {
+        best = c;
+        cur = id;
+      }
+    }
+    if (!cur || cur === end.id) break;
+    visited.add(cur);
+    const curCost = distCost.get(cur) ?? Infinity;
+    const curKm = realKm.get(cur) ?? 0;
+
+    for (const edge of adj.get(cur) || []) {
+      if (visited.has(edge.to)) continue;
+      const nextCost = curCost + edge.weightKm;
+      if (nextCost < (distCost.get(edge.to) ?? Infinity)) {
+        distCost.set(edge.to, nextCost);
+        realKm.set(edge.to, curKm + edge.trackKm);
+        parent.set(edge.to, cur);
+      }
+    }
+  }
+
+  if (!parent.has(end.id)) return null;
+  const path: MetroStationDef[] = [];
+  let cursor: string | null = end.id;
+  while (cursor) {
+    const st = byId.get(cursor);
+    if (st) path.push(st);
+    cursor = parent.get(cursor) ?? null;
+  }
+  path.reverse();
+
+  const lines: MetroLineId[] = [];
+  const interchanges: string[] = [];
+  let stops = 0;
+  for (let i = 0; i < path.length; i++) {
+    const st = path[i];
+    if (lines[lines.length - 1] !== st.line) lines.push(st.line);
+    if (i > 0) {
+      if (path[i].line !== path[i - 1].line) {
+        interchanges.push(path[i - 1].name.replace(/\s*\(.*?\)/g, ''));
+      } else {
+        stops++;
+      }
+    }
+  }
+
+  const distanceKm = Math.round((realKm.get(end.id) ?? stops * 1.15) * 10) / 10;
+  const fare = calculateDistanceKmBmrclFare(distanceKm, false);
+  const smartCardFare = calculateDistanceKmBmrclFare(distanceKm, true);
+  const estimatedMin = Math.max(2, Math.round(distanceKm * 2.1 + stops * 0.45 + interchanges.length * 3));
+
+  return {
+    stations: path,
+    stops,
+    distanceKm,
+    fare,
+    smartCardFare,
+    lines,
+    interchanges,
+    estimatedMin,
+  };
+}
+
+export const METRO_STATIONS: MetroStationDef[] = (() => {
+  const out: MetroStationDef[] = [];
+  const lines = (metroJson as unknown as {
+    lines: Array<{
+      id: MetroLineId;
+      status: string;
+      stations: Array<{
+        id: string;
+        name: string;
+        kannadaName?: string;
+        line: MetroLineId;
+        elevated?: boolean;
+        status?: string;
+        interchangeLines?: string[] | null;
+        lat: number;
+        lon: number;
+        worldX?: number;
+        worldZ?: number;
+      }>;
+    }>;
+  }).lines;
+
+  for (const line of lines) {
+    line.stations.forEach((st, idx) => {
+      const legacy = latLonToWorld(st.lat, st.lon);
+      const geo1m =
+        typeof st.worldX === 'number' && typeof st.worldZ === 'number'
+          ? { x: st.worldX, z: st.worldZ }
+          : latLonToGeo1m(st.lat, st.lon);
+      const stStatus = (st.status || (line.status === 'operational' ? 'operational' : line.status)) as MetroStatus;
+      const icList = st.interchangeLines
+        ? (st.interchangeLines.filter((l) => l !== line.id) as MetroLineId[])
+        : undefined;
+      out.push({
+        id: st.id,
+        name: st.name,
+        kannadaName: st.kannadaName || `${st.name} ಮೆಟ್ರೋ`,
+        line: st.line || line.id,
+        order: idx + 1,
+        status: stStatus,
+        elevated: st.elevated !== false,
+        lat: st.lat,
+        lon: st.lon,
+        x: legacy.x,
+        z: legacy.z,
+        geo1mX: geo1m.x,
+        geo1mZ: geo1m.z,
+        interchangeWith: icList && icList.length > 0 ? icList : undefined,
+      });
+    });
+  }
+  return out;
+})();
 
 function mkHub(
   id: string,

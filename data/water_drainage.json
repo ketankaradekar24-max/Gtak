@@ -1,0 +1,355 @@
+{
+  "schemaVersion": "1.0.0-phase1",
+  "generatedAt": "2026-11-23T09:45:00Z",
+  "crs": "EPSG:32643",
+  "licence": "OpenStreetMap contributors (ODbL) / BBMP Lakes",
+  "lakes": [
+    {
+      "id": "bellandur_lake",
+      "name": "Bellandur Lake",
+      "lat": 12.9354,
+      "lon": 77.6679,
+      "approxRadiusX_m": 1250,
+      "approxRadiusZ_m": 700,
+      "sourceId": "irjaeh:Bellandur_Lake",
+      "verificationStatus": "VERIFIED",
+      "utmEasting": 789480.126,
+      "utmNorthing": 1431501.352,
+      "worldX": 8431.577,
+      "worldZ": 4817.328,
+      "sectorX": 8,
+      "sectorZ": 4,
+      "sectorId": "8_4",
+      "objectStatus": "BUILT"
+    },
+    {
+      "id": "varthur_lake",
+      "name": "Varthur Lake",
+      "lat": 12.9407,
+      "lon": 77.7466,
+      "approxRadiusX_m": 900,
+      "approxRadiusZ_m": 620,
+      "sourceId": "wiki:Varthur_Lake",
+      "verificationStatus": "VERIFIED",
+      "utmEasting": 798019.001,
+      "utmNorthing": 1432178.519,
+      "worldX": 16970.451,
+      "worldZ": 4140.161,
+      "sectorX": 16,
+      "sectorZ": 4,
+      "sectorId": "16_4",
+      "objectStatus": "BUILT"
+    },
+    {
+      "id": "ulsoor_lake",
+      "name": "Ulsoor Lake",
+      "lat": 12.9863,
+      "lon": 77.6202,
+      "approxRadiusX_m": 580,
+      "approxRadiusZ_m": 380,
+      "sourceId": "wikimedia:Ulsoor_Lake",
+      "verificationStatus": "VERIFIED",
+      "utmEasting": 784243.315,
+      "utmNorthing": 1437081.969,
+      "worldX": 3194.765,
+      "worldZ": -763.289,
+      "sectorX": 3,
+      "sectorZ": -1,
+      "sectorId": "3_-1",
+      "objectStatus": "BUILT"
+    },
+    {
+      "id": "hebbal_lake",
+      "name": "Hebbal Lake",
+      "lat": 13.0465,
+      "lon": 77.5871,
+      "approxRadiusX_m": 680,
+      "approxRadiusZ_m": 440,
+      "sourceId": "researchgate:Hebbal_Lake",
+      "verificationStatus": "VERIFIED",
+      "utmEasting": 780582.539,
+      "utmNorthing": 1443708.697,
+      "worldX": -466.011,
+      "worldZ": -7390.017,
+      "sectorX": -1,
+      "sectorZ": -8,
+      "sectorId": "-1_-8",
+      "objectStatus": "BUILT"
+    },
+    {
+      "id": "sankey_tank",
+      "name": "Sankey Tank",
+      "lat": 13.0091,
+      "lon": 77.5755,
+      "approxRadiusX_m": 360,
+      "approxRadiusZ_m": 260,
+      "sourceId": "wikimedia:Sankey_Tank",
+      "verificationStatus": "VERIFIED",
+      "utmEasting": 779365.675,
+      "utmNorthing": 1439556.169,
+      "worldX": -1682.874,
+      "worldZ": -3237.489,
+      "sectorX": -2,
+      "sectorZ": -4,
+      "sectorId": "-2_-4",
+      "objectStatus": "BUILT"
+    },
+    {
+      "id": "madiwala_lake",
+      "name": "Madiwala Lake",
+      "lat": 12.9058,
+      "lon": 77.6147,
+      "approxRadiusX_m": 620,
+      "approxRadiusZ_m": 480,
+      "sourceId": "wiki:Madiwala_Lake",
+      "verificationStatus": "VERIFIED",
+      "utmEasting": 783737.455,
+      "utmNorthing": 1428165.28,
+      "worldX": 2688.905,
+      "worldZ": 8153.4,
+      "sectorX": 2,
+      "sectorZ": 8,
+      "sectorId": "2_8",
+      "objectStatus": "BUILT"
+    },
+    {
+      "id": "agara_lake",
+      "name": "Agara Lake",
+      "lat": 12.921,
+      "lon": 77.641,
+      "approxRadiusX_m": 460,
+      "approxRadiusZ_m": 340,
+      "sourceId": "wiki:Agara_Lake",
+      "verificationStatus": "VERIFIED",
+      "utmEasting": 786575.912,
+      "utmNorthing": 1429877.074,
+      "worldX": 5527.363,
+      "worldZ": 6441.606,
+      "sectorX": 5,
+      "sectorZ": 6,
+      "sectorId": "5_6",
+      "objectStatus": "BUILT"
+    },
+    {
+      "id": "lalbagh_lake",
+      "name": "Lalbagh Lake",
+      "lat": 12.9485,
+      "lon": 77.5815,
+      "approxRadiusX_m": 300,
+      "approxRadiusZ_m": 220,
+      "sourceId": "bbmp:Lalbagh_Lake",
+      "verificationStatus": "VERIFIED",
+      "utmEasting": 780084.818,
+      "utmNorthing": 1432855.095,
+      "worldX": -963.731,
+      "worldZ": 3463.585,
+      "sectorX": -1,
+      "sectorZ": 3,
+      "sectorId": "-1_3",
+      "objectStatus": "BUILT"
+    },
+    {
+      "id": "hesaraghatta_reservoir",
+      "name": "Hesaraghatta Reservoir",
+      "lat": 13.1394,
+      "lon": 77.4784,
+      "approxRadiusX_m": 1400,
+      "approxRadiusZ_m": 950,
+      "sourceId": "gazetteer:Hesaraghatta",
+      "verificationStatus": "VERIFIED",
+      "utmEasting": 768685.923,
+      "utmNorthing": 1453873.133,
+      "worldX": -12362.627,
+      "worldZ": -17554.453,
+      "sectorX": -13,
+      "sectorZ": -18,
+      "sectorId": "-13_-18",
+      "objectStatus": "BUILT"
+    }
+  ],
+  "drainageChannels": [
+    {
+      "id": "vrishabhavathi_channel",
+      "name": "Vrishabhavathi River / Valley",
+      "sourceId": "osm:waterway/vrishabhavathi_unqueried",
+      "verificationStatus": "UNVERIFIED",
+      "coords": [
+        [
+          12.9719,
+          77.548
+        ],
+        [
+          12.944,
+          77.528
+        ],
+        [
+          12.91,
+          77.49
+        ],
+        [
+          12.8799,
+          77.4465
+        ]
+      ],
+      "objectStatus": "UNVERIFIED",
+      "points": [
+        {
+          "lat": 12.9719,
+          "lon": 77.548,
+          "utmEasting": 776422.136,
+          "utmNorthing": 1435408.62,
+          "worldX": -4626.413,
+          "worldZ": 910.06,
+          "sectorX": -5,
+          "sectorZ": 0,
+          "sectorId": "-5_0"
+        },
+        {
+          "lat": 12.944,
+          "lon": 77.528,
+          "utmEasting": 774281.71,
+          "utmNorthing": 1432298.951,
+          "worldX": -6766.839,
+          "worldZ": 4019.729,
+          "sectorX": -7,
+          "sectorZ": 4,
+          "sectorId": "-7_4"
+        },
+        {
+          "lat": 12.91,
+          "lon": 77.49,
+          "utmEasting": 770193.044,
+          "utmNorthing": 1428495.33,
+          "worldX": -10855.506,
+          "worldZ": 7823.35,
+          "sectorX": -11,
+          "sectorZ": 7,
+          "sectorId": "-11_7"
+        },
+        {
+          "lat": 12.8799,
+          "lon": 77.4465,
+          "utmEasting": 765501.944,
+          "utmNorthing": 1425118.474,
+          "worldX": -15546.606,
+          "worldZ": 11200.206,
+          "sectorX": -16,
+          "sectorZ": 11,
+          "sectorId": "-16_11"
+        }
+      ]
+    },
+    {
+      "id": "koramangala_challaghatta_valley",
+      "name": "Koramangala–Challaghatta (KC) Valley Channel",
+      "sourceId": "osm:waterway/kc_valley_unqueried",
+      "verificationStatus": "UNVERIFIED",
+      "coords": [
+        [
+          12.962,
+          77.624
+        ],
+        [
+          12.9354,
+          77.6679
+        ],
+        [
+          12.9407,
+          77.7466
+        ]
+      ],
+      "objectStatus": "UNVERIFIED",
+      "points": [
+        {
+          "lat": 12.962,
+          "lon": 77.624,
+          "utmEasting": 784683.482,
+          "utmNorthing": 1434396.421,
+          "worldX": 3634.932,
+          "worldZ": 1922.259,
+          "sectorX": 3,
+          "sectorZ": 1,
+          "sectorId": "3_1"
+        },
+        {
+          "lat": 12.9354,
+          "lon": 77.6679,
+          "utmEasting": 789480.126,
+          "utmNorthing": 1431501.352,
+          "worldX": 8431.577,
+          "worldZ": 4817.328,
+          "sectorX": 8,
+          "sectorZ": 4,
+          "sectorId": "8_4"
+        },
+        {
+          "lat": 12.9407,
+          "lon": 77.7466,
+          "utmEasting": 798019.001,
+          "utmNorthing": 1432178.519,
+          "worldX": 16970.451,
+          "worldZ": 4140.161,
+          "sectorX": 16,
+          "sectorZ": 4,
+          "sectorId": "16_4"
+        }
+      ]
+    },
+    {
+      "id": "hebbal_nagawara_valley",
+      "name": "Hebbal–Nagawara Raja Kaluve",
+      "sourceId": "osm:waterway/hebbal_valley_unqueried",
+      "verificationStatus": "UNVERIFIED",
+      "coords": [
+        [
+          13.0465,
+          77.5871
+        ],
+        [
+          13.041,
+          77.619
+        ],
+        [
+          13.0266,
+          77.6608
+        ]
+      ],
+      "objectStatus": "UNVERIFIED",
+      "points": [
+        {
+          "lat": 13.0465,
+          "lon": 77.5871,
+          "utmEasting": 780582.539,
+          "utmNorthing": 1443708.697,
+          "worldX": -466.011,
+          "worldZ": -7390.017,
+          "sectorX": -1,
+          "sectorZ": -8,
+          "sectorId": "-1_-8"
+        },
+        {
+          "lat": 13.041,
+          "lon": 77.619,
+          "utmEasting": 784050.688,
+          "utmNorthing": 1443135.425,
+          "worldX": 3002.138,
+          "worldZ": -6816.745,
+          "sectorX": 3,
+          "sectorZ": -7,
+          "sectorId": "3_-7"
+        },
+        {
+          "lat": 13.0266,
+          "lon": 77.6608,
+          "utmEasting": 788603.851,
+          "utmNorthing": 1441588.623,
+          "worldX": 7555.302,
+          "worldZ": -5269.943,
+          "sectorX": 7,
+          "sectorZ": -6,
+          "sectorId": "7_-6"
+        }
+      ]
+    }
+  ]
+}

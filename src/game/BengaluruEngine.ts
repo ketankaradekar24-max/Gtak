@@ -24,16 +24,34 @@ import {
   VEHICLE_SPECS,
   WEAPONS_CATALOG,
   WORLD_HALF_SIZE,
+  calculateDistanceKmBmrclFare,
   computeBmrclMetroFare,
+  computeMetroRoute,
   getDistrictAt,
   getDistrictCenter,
   getFlyoverDeckY,
   getGradedTerrainY,
   getNearestPoliceStation,
+  getStationWorldXZ,
   isPointInWater,
   isPointOnRoad,
 } from './bengaluruData';
-import { worldToLatLon, worldToUtm43N } from './bengaluruGeo';
+import {
+  GEO_NEIGHBOURHOODS,
+  classifyGeoZone1m,
+  getGeo1mTerrainY,
+  isPointInGeo1mLake,
+} from './geoDatasets';
+import {
+  geo1mToLatLon,
+  geo1mToUtm43N,
+  getSectorCoords,
+  latLonToGeo1m,
+  persistWorldMode,
+  resolveInitialWorldMode,
+  worldToLatLon,
+  worldToUtm43N,
+} from './bengaluruGeo';
 import { ClothUpdateContext } from './cloth';
 import { constrainToFlyoverGuardrails, getSampledRoadSpine } from './roadGeometry';
 import { VehicleRig, createVehicleRig } from './entities';
@@ -58,6 +76,7 @@ import { METRO_DOOR_X, getActiveCoachIndex } from './metroTrain';
 import {
   SavePayload,
   getBengaluruSolarTimes,
+  getBengaluruSolarWindow,
   getIndiaStandardTime,
   loadGameFromSlot,
   saveGameToSlot,
@@ -95,9 +114,14 @@ import {
   VehicleKind,
   VehicleTuning,
   WeaponKind,
+  WeatherMode,
+  WorldMode,
   WorldPartitionStats,
 } from './types';
+import { GIS_TRAFFIC_SPINES, GisTrafficSpine } from './geo1mGisData';
+import { VIDHANA_FLOOR_LEVELS } from './vidhanaSoudha';
 import { WorldHandles, buildBengaluruWorld } from './world';
+import { buildBengaluruGeo1mWorld } from './worldGeo1m';
 
 interface SimVehicle {
   id: string;
@@ -117,6 +141,7 @@ interface SimVehicle {
   isAi: boolean;
   isPolice: boolean;
   roadSeg?: RoadSegment;
+  gisSpine?: GisTrafficSpine;
   roadPoints: Array<{ x: number; z: number }> | null;
   roadSegIdx: number;
   roadT: number;
@@ -147,6 +172,7 @@ interface SimNpc {
   rig: HumanRig;
   archetype: NpcArchetype;
   x: number;
+  y?: number;
   z: number;
   vx: number;
   vz: number;
@@ -159,6 +185,7 @@ interface SimNpc {
   lineIndex: number;
   hitReactTimer: number;
   knockdownTimer: number;
+  vidhanaAnchored?: boolean;
 }
 
 interface SimDog {
@@ -252,6 +279,9 @@ export class BengaluruEngine {
   private metroSim!: MetroInteriorHandles;
   public audio = new BengaluruAudio();
 
+  private readonly worldMode: WorldMode = resolveInitialWorldMode();
+  private floatingOriginX = 0;
+  private floatingOriginZ = 0;
   private isSoftwareGl = false;
   private frameId = 0;
   private disposed = false;
@@ -459,6 +489,8 @@ export class BengaluruEngine {
   private cityShowcaseTimer = 0;
   private cityShowcaseSavedTime: number | null = null;
   private cityShowcaseLabel: string | null = null;
+  private vidhanaFloorIndex = 1;
+  private qaCameraOverride: { pos: THREE.Vector3; look: THREE.Vector3 } | null = null;
 
   private nammaYatri: NammaYatriBooking = {
     status: 'idle',
@@ -508,6 +540,7 @@ export class BengaluruEngine {
     armorLevel: 1,
   };
   private settings: GameSettings = {
+    worldMode: resolveInitialWorldMode(),
     timePreset: 'ist_realtime',
     weather: 'clear',
     trafficDensity: 'medium',
@@ -516,7 +549,9 @@ export class BengaluruEngine {
     sfxOn: true,
     cameraSensitivity: 1.0,
     language: 'kn',
+    useLegacySky: false,
   };
+  private snapAtmosphereNextFrame = true;
 
   // Input
   private keys = new Set<string>();
@@ -587,32 +622,61 @@ export class BengaluruEngine {
     });
 
     this.scene = new THREE.Scene();
-    this.envMapTexture = buildOutdoorSkyEnvironment(this.renderer);
-    this.scene.environment = this.envMapTexture;
     this.scene.environmentIntensity = 0.52;
 
-    this.camera = new THREE.PerspectiveCamera(62, width / height, 0.18, 2000);
+    this.camera = new THREE.PerspectiveCamera(
+      62,
+      width / height,
+      0.18,
+      this.worldMode === 'geo_1m' ? 4800 : 2000
+    );
 
     const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
     this.textures = createProceduralTextures(maxAniso);
-    this.world = buildBengaluruWorld(this.scene, this.textures);
+    this.world =
+      this.worldMode === 'geo_1m'
+        ? buildBengaluruGeo1mWorld(this.scene, this.textures, { isSoftwareGl: this.isSoftwareGl })
+        : buildBengaluruWorld(this.scene, this.textures, { isSoftwareGl: this.isSoftwareGl });
+    if (this.world.skySystem) {
+      this.syncAtmosphereStep(0.016, false, true);
+    } else {
+      this.envMapTexture = buildOutdoorSkyEnvironment(this.renderer);
+      this.scene.environment = this.envMapTexture;
+    }
     this.setupPostProcessing(width, height);
     this.applyQualityTier(this.settings.graphicsQuality);
     this.buildColliderSpatialGrid();
     this.interiors = buildAllInteriors(this.scene);
+    this.interiors.group.visible = false;
     this.metroSim = buildMetroInterior(this.scene, this.textures);
+    this.metroSim.group.visible = false;
 
-    // Spawn on real MG Road coordinate with rear third-person full-body camera framing
-    const mg = getDistrictCenter('mg_road');
-    this.playerX = mg.x - 6;
-    this.playerZ = mg.z + 10;
-    this.playerY = getFlyoverDeckY(this.playerX, this.playerZ);
-    this.currentCamPos.set(
-      this.playerX - Math.sin(this.playerHeading) * 3.95,
-      this.playerY + 1.88,
-      this.playerZ - Math.cos(this.playerHeading) * 3.95
-    );
-    this.currentLookAt.set(this.playerX, this.playerY + 1.12, this.playerZ);
+    if (this.worldMode === 'geo_1m') {
+      // Phase 1B spawn on Dr. Ambedkar Veedhi facing Vidhana Soudha grand south steps & dome
+      this.playerX = 18;
+      this.playerZ = 104;
+      this.playerHeading = Math.PI * 0.94;
+      this.playerY = this.getSurfaceY(this.playerX, this.playerZ);
+      this.discoveredDistricts = new Set<DistrictId>(['vidhana_soudha']);
+      this.currentCamPos.set(
+        this.playerX - Math.sin(this.playerHeading) * 3.95,
+        this.playerY + 1.88,
+        this.playerZ - Math.cos(this.playerHeading) * 3.95
+      );
+      this.currentLookAt.set(this.playerX, this.playerY + 1.12, this.playerZ);
+    } else {
+      // Spawn on real MG Road coordinate with rear third-person full-body camera framing
+      const mg = getDistrictCenter('mg_road');
+      this.playerX = mg.x - 6;
+      this.playerZ = mg.z + 10;
+      this.playerY = this.getSurfaceY(this.playerX, this.playerZ);
+      this.currentCamPos.set(
+        this.playerX - Math.sin(this.playerHeading) * 3.95,
+        this.playerY + 1.88,
+        this.playerZ - Math.cos(this.playerHeading) * 3.95
+      );
+      this.currentLookAt.set(this.playerX, this.playerY + 1.12, this.playerZ);
+    }
 
     const prof = PROTAGONIST_PRESETS[this.playerCustom.protagonistId];
     this.playerRig = createDetailedHumanRig(
@@ -630,24 +694,34 @@ export class BengaluruEngine {
     this.playerRig.group.position.set(this.playerX, this.playerY, this.playerZ);
     this.scene.add(this.playerRig.group);
 
-    // Hero & Bengaluru Showcase Vehicles across MG Road, Indiranagar, Majestic, Koramangala
-    const ind = getDistrictCenter('indiranagar');
-    const maj = getDistrictCenter('majestic');
-    const kor = getDistrictCenter('koramangala');
-    this.spawnVehicle('coupe', mg.x + 8, mg.z + 8, Math.PI * 0.5, false, false, this.vehicleTuning.color);
-    this.spawnVehicle('auto', mg.x - 16, mg.z + 12, 0, false, false);
-    this.spawnVehicle('bike', mg.x + 16, mg.z - 6, -Math.PI * 0.5, false, false);
-    this.spawnVehicle('hatchback', mg.x - 22, mg.z - 8, 0, false, false);
-    this.spawnVehicle('scooter', ind.x - 8, ind.z + 12, Math.PI * 0.5, false, false);
-    this.spawnVehicle('suv', ind.x + 18, ind.z - 10, 0, false, false);
-    this.spawnVehicle('cab', ind.x + 10, ind.z + 8, Math.PI * 0.5, false, false);
-    this.spawnVehicle('bmtc', maj.x + 12, maj.z + 10, 0, false, false);
-    this.spawnVehicle('truck', maj.x - 16, maj.z + 14, Math.PI * 0.5, false, false);
-    this.spawnVehicle('coupe', kor.x - 10, kor.z + 10, 0, false, false, '#2563eb');
+    if (this.worldMode === 'geo_1m') {
+      // Starter fleet parked along Dr. Ambedkar Veedhi outside Vidhana Soudha
+      this.spawnVehicle('coupe', 28, 106, -Math.PI * 0.5, false, false, this.vehicleTuning.color);
+      this.spawnVehicle('auto', -12, 106, Math.PI * 0.5, false, false);
+      this.spawnVehicle('bike', 40, 102, -Math.PI * 0.5, false, false);
+      this.populateGeo1mTraffic();
+      this.populateGeo1mNpcs();
+    } else {
+      // Hero & Bengaluru Showcase Vehicles across MG Road, Indiranagar, Majestic, Koramangala
+      const mg = getDistrictCenter('mg_road');
+      const ind = getDistrictCenter('indiranagar');
+      const maj = getDistrictCenter('majestic');
+      const kor = getDistrictCenter('koramangala');
+      this.spawnVehicle('coupe', mg.x + 8, mg.z + 8, Math.PI * 0.5, false, false, this.vehicleTuning.color);
+      this.spawnVehicle('auto', mg.x - 16, mg.z + 12, 0, false, false);
+      this.spawnVehicle('bike', mg.x + 16, mg.z - 6, -Math.PI * 0.5, false, false);
+      this.spawnVehicle('hatchback', mg.x - 22, mg.z - 8, 0, false, false);
+      this.spawnVehicle('scooter', ind.x - 8, ind.z + 12, Math.PI * 0.5, false, false);
+      this.spawnVehicle('suv', ind.x + 18, ind.z - 10, 0, false, false);
+      this.spawnVehicle('cab', ind.x + 10, ind.z + 8, Math.PI * 0.5, false, false);
+      this.spawnVehicle('bmtc', maj.x + 12, maj.z + 10, 0, false, false);
+      this.spawnVehicle('truck', maj.x - 16, maj.z + 14, Math.PI * 0.5, false, false);
+      this.spawnVehicle('coupe', kor.x - 10, kor.z + 10, 0, false, false, '#2563eb');
 
-    this.populateTraffic();
-    this.populateNpcs();
-    this.populateStreetDogs();
+      this.populateTraffic();
+      this.populateNpcs();
+      this.populateStreetDogs();
+    }
 
     if (!this.isSoftwareGl) {
       this.renderer.compile(this.scene, this.camera);
@@ -661,8 +735,312 @@ export class BengaluruEngine {
     window.addEventListener('pointermove', this.handlePointerMoveBound);
     window.addEventListener('pointerup', this.handlePointerUpBound);
 
+    this.registerDebugApi();
+    this.syncRenderFloatingOrigin(false);
     this.emitHud(true);
     this.tick();
+  }
+
+  private registerDebugApi(): void {
+    if (typeof window === 'undefined') return;
+    (window as unknown as { __nammaDebugApi?: unknown }).__nammaDebugApi = {
+      teleportTo: (x: number, z: number, y?: number, heading?: number) => {
+        this.qaCameraOverride = null;
+        this.teleportToGeoPoint(x, z, 'QA Waypoint');
+        if (typeof y === 'number') {
+          if (this.activeVehicle) {
+            this.activeVehicle.y = y;
+            this.activeVehicle.rig.group.position.y = y;
+          } else {
+            this.playerY = y;
+            this.playerVy = 0;
+            this.isGrounded = true;
+            this.playerRig.group.position.y = y;
+          }
+        }
+        if (typeof heading === 'number') {
+          if (this.activeVehicle) this.activeVehicle.heading = heading;
+          else this.playerHeading = heading;
+          this.camYawOffset = 0;
+        }
+        const curY = this.activeVehicle ? this.activeVehicle.y : this.playerY;
+        const curH = this.activeVehicle ? this.activeVehicle.heading : this.playerHeading;
+        this.currentCamPos.set(
+          x - Math.sin(curH) * 4.2,
+          curY + 1.9,
+          z - Math.cos(curH) * 4.2
+        );
+        this.currentLookAt.set(x, curY + 1.2, z);
+        this.syncRenderFloatingOrigin(false);
+        this.emitHud(true);
+      },
+      setCameraPose: (camX: number, camY: number, camZ: number, lookX: number, lookY: number, lookZ: number) => {
+        this.studioActive = false;
+        this.cityShowcaseActive = false;
+        this.qaCameraOverride = {
+          pos: new THREE.Vector3(camX, camY, camZ),
+          look: new THREE.Vector3(lookX, lookY, lookZ),
+        };
+        this.currentCamPos.set(camX, camY, camZ);
+        this.currentLookAt.set(lookX, lookY, lookZ);
+        this.syncRenderFloatingOrigin(false);
+        this.renderActiveScene();
+      },
+      clearCameraPose: () => {
+        this.qaCameraOverride = null;
+      },
+      setTime: (hours: number) => {
+        this.settings.timePreset = 'morning';
+        this.timeOfDayHours = hours;
+        this.snapAtmosphereNextFrame = true;
+        this.syncAtmosphereStep(0.016, false, true);
+        this.emitHud(true);
+      },
+      setWeather: (weather: WeatherMode) => {
+        this.settings.weather = weather;
+        this.snapAtmosphereNextFrame = true;
+        this.syncAtmosphereStep(0.016, false, true);
+        this.emitHud(true);
+      },
+      setUseLegacySky: (flag: boolean) => {
+        this.settings.useLegacySky = flag;
+        this.snapAtmosphereNextFrame = true;
+        this.syncAtmosphereStep(0.016, false, true);
+        this.emitHud(true);
+      },
+      forceRender: () => {
+        this.syncAtmosphereStep(0.016, false, this.snapAtmosphereNextFrame);
+        this.snapAtmosphereNextFrame = false;
+        this.renderActiveScene();
+      },
+      getAtmosphereStats: () => {
+        const snap = this.world.skySystem?.getSnapshot();
+        const solarWin = getBengaluruSolarWindow(this.istDayOfYear);
+        const renderInfo = this.renderer.info;
+        return {
+          ...(snap ?? {}),
+          timeOfDayHours: this.timeOfDayHours,
+          sunriseHour: Number(solarWin.sunriseHour.toFixed(3)),
+          sunsetHour: Number(solarWin.sunsetHour.toFixed(3)),
+          weather: this.settings.weather,
+          graphicsQuality: this.settings.graphicsQuality,
+          fps: this.currentFps,
+          drawCalls: renderInfo.render.calls,
+          triangles: renderInfo.render.triangles,
+          programs: renderInfo.programs?.length ?? 0,
+        };
+      },
+      getVidhanaInfo: () => {
+        const vh = this.world.getVidhanaHandles?.();
+        return vh
+          ? {
+              baseY: vh.baseY,
+              floorLabel: vh.getFloorLabel(this.playerY),
+              triggers: vh.triggers,
+              floorLevels: VIDHANA_FLOOR_LEVELS,
+              colliderCount: vh.colliders.length,
+            }
+          : null;
+      },
+      teleportVidhanaFloor: (floorIdx: number, elevatorIdx = 0) => {
+        const vh = this.world.getVidhanaHandles?.();
+        if (!vh) return null;
+        this.qaCameraOverride = null;
+        this.vidhanaFloorIndex =
+          ((floorIdx % VIDHANA_FLOOR_LEVELS.length) + VIDHANA_FLOOR_LEVELS.length) %
+          VIDHANA_FLOOR_LEVELS.length;
+        const pos = vh.teleportToFloor(elevatorIdx, this.vidhanaFloorIndex);
+        if (this.activeVehicle) {
+          this.activeVehicle = null;
+          this.playerRig.group.visible = true;
+        }
+        this.playerX = pos.x;
+        this.playerY = pos.y;
+        this.playerZ = pos.z;
+        this.playerVy = 0;
+        this.isGrounded = true;
+        this.currentCamPos.set(pos.x, pos.y + 1.65, pos.z + 3.2);
+        this.currentLookAt.set(pos.x, pos.y + 1.15, pos.z);
+        this.syncRenderFloatingOrigin(false);
+        this.emitHud(true);
+        return { ...pos, label: VIDHANA_FLOOR_LEVELS[this.vidhanaFloorIndex].label };
+      },
+      getOpenWorldMetroTrains: () => this.world.getOpenWorldTrainSnapshots?.() ?? [],
+      focusMetroTrain: (lineId: MetroLineId) => {
+        const pose = this.world.getOpenWorldTrainDebugPose?.(lineId);
+        if (!pose) return null;
+        this.studioActive = false;
+        this.cityShowcaseActive = false;
+        if (this.metroJourney.phase !== 'none') this.exitMetroJourney();
+        if (this.activeInterior) this.exitInterior();
+        // Move player anchor beneath viaduct so sector streaming & floating origin load around this train
+        this.playerX = pose.x;
+        this.playerZ = pose.z;
+        this.playerY = this.getTerrainY(pose.x, pose.z);
+        this.playerRig.group.position.set(this.playerX, this.playerY, this.playerZ);
+        // Position elevated 3/4 camera flanking the 130.3m 6-coach trainset
+        const nx = Math.cos(pose.yaw);
+        const nz = -Math.sin(pose.yaw);
+        const tx = Math.sin(pose.yaw);
+        const tz = Math.cos(pose.yaw);
+        const camX = pose.x + nx * 24 - tx * 34;
+        const camY = pose.y + 11.5;
+        const camZ = pose.z + nz * 24 - tz * 34;
+        this.qaCameraOverride = {
+          pos: new THREE.Vector3(camX, camY, camZ),
+          look: new THREE.Vector3(pose.x, pose.y + 1.8, pose.z),
+        };
+        this.currentCamPos.set(camX, camY, camZ);
+        this.currentLookAt.set(pose.x, pose.y + 1.8, pose.z);
+        this.syncRenderFloatingOrigin(false);
+        this.syncAtmosphereStep(0.016, false, true);
+        this.renderActiveScene();
+        this.emitHud(true);
+        return pose;
+      },
+      enterMetroStation: (stationId: string) => {
+        this.qaCameraOverride = null;
+        this.enterMetroStation(stationId);
+      },
+      switchInterchangeLine: (targetLine?: MetroLineId) => this.switchInterchangeLine(targetLine),
+      openMetroTvm: () => this.openTvmModal(),
+      clearMetroSecurity: () => this.scanSecurityGate(),
+      forceBoardMetroTrainQa: () => {
+        if (this.metroJourney.phase === 'none') return false;
+        this.scanSecurityGate();
+        if (!this.metroTickets.some((t) => !t.used)) {
+          this.buyMetroTicket(this.metroJourney.stationId || 'mp_majestic', 'mp_mg_road');
+        }
+        this.scanQrGate();
+        this.trainPhase = 'boarding';
+        this.trainDoorOpen = 1;
+        this.metroJourney.trainPhase = 'boarding';
+        this.metroJourney.trainDoorOpen = 1;
+        const doorTrig = this.metroSim.triggers.find((t) => t.id === 'board_train');
+        if (doorTrig) {
+          this.playerX = doorTrig.x;
+          this.playerY = doorTrig.y;
+          this.playerZ = doorTrig.z;
+        }
+        this.boardMetroTrain();
+        this.syncAtmosphereStep(0.016, false, true);
+        this.renderActiveScene();
+        this.emitHud(true);
+        return this.metroJourney.phase === 'riding';
+      },
+      getMetroSimState: () => ({
+        journey: { ...this.metroJourney },
+        tickets: this.metroTickets.length,
+        coachCount: this.metroSim.coachCount,
+        triggers: this.metroSim.triggers.length,
+      }),
+    };
+  }
+
+  private getActiveHalfSize(): number {
+    return this.worldMode === 'geo_1m' ? 32000 : WORLD_HALF_SIZE;
+  }
+
+  private getTerrainY(x: number, z: number): number {
+    return this.worldMode === 'geo_1m' ? getGeo1mTerrainY(x, z) : getGradedTerrainY(x, z);
+  }
+
+  private getSurfaceY(x: number, z: number, currentY?: number): number {
+    if (this.worldMode === 'geo_1m') {
+      return this.world?.getSurfaceYGeo1m?.(x, z, currentY ?? this.playerY) ?? getGeo1mTerrainY(x, z);
+    }
+    return getFlyoverDeckY(x, z);
+  }
+
+  private checkWaterAt(x: number, z: number) {
+    if (this.worldMode === 'geo_1m') {
+      const lk = isPointInGeo1mLake(x, z);
+      if (!lk) return null;
+      return {
+        id: lk.id,
+        name: lk.name,
+        lat: lk.lat,
+        lon: lk.lon,
+        x: lk.worldX,
+        z: lk.worldZ,
+        rx: lk.approxRadiusX_m,
+        rz: lk.approxRadiusZ_m,
+      };
+    }
+    return isPointInWater(x, z);
+  }
+
+  private syncRenderFloatingOrigin(inPocket: boolean): void {
+    const anchor = this.getResolvedExternalAnchor();
+    if (this.worldMode === 'geo_1m' && !inPocket && this.world.syncFloatingOrigin) {
+      const sync = this.world.syncFloatingOrigin(anchor.x, anchor.z);
+      this.floatingOriginX = sync.floatingOriginX;
+      this.floatingOriginZ = sync.floatingOriginZ;
+      if (sync.collidersChanged) {
+        this.buildColliderSpatialGrid();
+      }
+    } else {
+      this.floatingOriginX = 0;
+      this.floatingOriginZ = 0;
+    }
+
+    const fx = this.floatingOriginX;
+    const fz = this.floatingOriginZ;
+    if (fx === 0 && fz === 0) {
+      this.world.navigationLine.position.set(0, 0, 0);
+      return;
+    }
+
+    // Shift render-space transforms into camera-relative floating-origin space (keeps float32 precision < 1km)
+    if (!this.activeVehicle) {
+      this.playerRig.group.position.x = this.playerX - fx;
+      this.playerRig.group.position.z = this.playerZ - fz;
+    } else if (this.playerRig.group.visible) {
+      this.playerRig.group.position.x -= fx;
+      this.playerRig.group.position.z -= fz;
+    }
+
+    for (let i = 0; i < this.vehicles.length; i++) {
+      const v = this.vehicles[i];
+      v.rig.group.position.set(v.x - fx, v.y, v.z - fz);
+    }
+
+    for (let i = 0; i < this.npcs.length; i++) {
+      const n = this.npcs[i];
+      if (n.rig.group.visible) {
+        n.rig.group.position.set(n.x - fx, n.y ?? this.getTerrainY(n.x, n.z), n.z - fz);
+      }
+    }
+
+    for (let i = 0; i < this.dogs.length; i++) {
+      const d = this.dogs[i];
+      if (d.rig.group.visible) {
+        d.rig.group.position.set(d.x - fx, this.getTerrainY(d.x, d.z), d.z - fz);
+      }
+    }
+
+    if (this.world.missionBeacon.visible) {
+      if (this.activeMission) {
+        const am = this.activeMission;
+        const cp =
+          am.def.checkpoints && am.checkpointIndex < am.def.checkpoints.length
+            ? am.def.checkpoints[am.checkpointIndex]
+            : null;
+        const mx = cp ? cp.x : am.def.targetX;
+        const mz = cp ? cp.z : am.def.targetZ;
+        this.world.missionBeacon.position.set(mx - fx, this.getSurfaceY(mx, mz), mz - fz);
+      } else if (this.waypoint) {
+        this.world.missionBeacon.position.set(
+          this.waypoint.x - fx,
+          this.getSurfaceY(this.waypoint.x, this.waypoint.z),
+          this.waypoint.z - fz
+        );
+      }
+    }
+
+    this.world.navigationLine.position.set(-fx, 0, -fz);
+    this.camera.position.set(this.currentCamPos.x - fx, this.currentCamPos.y, this.currentCamPos.z - fz);
+    this.camera.lookAt(this.currentLookAt.x - fx, this.currentLookAt.y, this.currentLookAt.z - fz);
   }
 
   private spawnVehicle(
@@ -676,7 +1054,7 @@ export class BengaluruEngine {
   ): SimVehicle {
     const spec = VEHICLE_SPECS[kind];
     const rig = createVehicleRig(kind, overrideColor || spec.baseColor, this.textures.contactShadow);
-    const y = getFlyoverDeckY(x, z);
+    const y = this.getSurfaceY(x, z);
     rig.group.position.set(x, y, z);
     rig.group.rotation.y = heading;
     if (rig.riderGroup && isAi && (kind === 'bike' || kind === 'police_bike')) {
@@ -852,6 +1230,135 @@ export class BengaluruEngine {
     }
   }
 
+  private populateGeo1mTraffic(): void {
+    const centralSpines = GIS_TRAFFIC_SPINES.filter((sp) => {
+      if (sp.pts.length < 3) return false;
+      const cx = (sp.minX + sp.maxX) * 0.5;
+      const cz = (sp.minZ + sp.maxZ) * 0.5;
+      return Math.hypot(cx, cz) < 4200;
+    });
+    const pool = centralSpines.length > 0 ? centralSpines : GIS_TRAFFIC_SPINES;
+    if (pool.length === 0) return;
+
+    const kinds: VehicleKind[] = [
+      'auto',
+      'cab',
+      'hatchback',
+      'scooter',
+      'bike',
+      'suv',
+      'bmtc',
+      'auto',
+      'truck',
+      'delivery',
+      'cab',
+      'ambulance',
+    ];
+    const total = 34;
+    for (let i = 0; i < total; i++) {
+      const spine = pool[i % pool.length];
+      const idx = Math.min(spine.pts.length - 2, Math.floor(((i * 0.37) % 0.8 + 0.1) * (spine.pts.length - 1)));
+      const dir: 1 | -1 = spine.oneWay ? 1 : i % 2 === 0 ? 1 : -1;
+      const a = spine.pts[idx];
+      const b = spine.pts[idx + 1];
+      const kind = kinds[i % kinds.length];
+      const fp = this.getVehicleFootprint(kind);
+      const maxL = Math.max(1.3, spine.halfW - fp.halfW - 0.55);
+      const desiredLane = kind === 'bike' || kind === 'scooter' ? 2.15 : 3.45;
+      const lane = -dir * Math.min(desiredLane, maxL);
+      const mx = (a.x + b.x) * 0.5 + a.nx * lane;
+      const mz = (a.z + b.z) * 0.5 + a.nz * lane;
+      const heading = Math.atan2((b.x - a.x) * dir, (b.z - a.z) * dir);
+
+      const v = this.spawnVehicle(kind, mx, mz, heading, true, false);
+      v.y = (a.y + b.y) * 0.5;
+      v.rig.group.position.set(mx, v.y, mz);
+      v.gisSpine = spine;
+      v.roadPoints = spine.pts.map((pt) => ({ x: pt.x, z: pt.z }));
+      v.roadSegIdx = idx;
+      v.roadT = 0.5;
+      v.aiDir = dir;
+      v.laneOffset = lane;
+      v.overtakeShift = 0;
+    }
+  }
+
+  private populateGeo1mNpcs(): void {
+    const vh = this.world.getVidhanaHandles?.();
+    const baseY = vh ? vh.baseY : getGeo1mTerrainY(0, 0);
+    const archetypes: NpcArchetype[] = [
+      'it_pro',
+      'saree_woman',
+      'kurta_citizen',
+      'student',
+      'traffic_police',
+      'elder',
+      'vendor',
+    ];
+
+    const spawns: Array<{
+      x: number;
+      y: number;
+      z: number;
+      arch: NpcArchetype;
+      heading: number;
+      mode: SimNpc['routineMode'];
+      vidhanaAnchored?: boolean;
+    }> = [
+      // Vidhana Soudha Plaza & Front Gardens
+      { x: 10, y: baseY, z: 96, arch: 'kurta_citizen', heading: Math.PI, mode: 'walk' },
+      { x: -12, y: baseY, z: 98, arch: 'saree_woman', heading: Math.PI * 0.9, mode: 'walk' },
+      { x: 24, y: baseY, z: 94, arch: 'student', heading: Math.PI * 1.1, mode: 'phone' },
+      { x: -24, y: baseY, z: 92, arch: 'it_pro', heading: 0.4, mode: 'walk' },
+      { x: 42, y: baseY, z: 105, arch: 'traffic_police', heading: Math.PI, mode: 'talk' },
+      { x: -38, y: baseY, z: 105, arch: 'traffic_police', heading: 0, mode: 'talk' },
+      { x: 6, y: baseY + 3.0, z: 41, arch: 'kurta_citizen', heading: Math.PI, mode: 'talk', vidhanaAnchored: true },
+      { x: -8, y: baseY + 3.0, z: 41, arch: 'elder', heading: Math.PI, mode: 'talk', vidhanaAnchored: true },
+      // Inside Vidhana Soudha Ground Foyer, Banquet Hall & 1F Chambers
+      { x: -10, y: baseY + 3.0, z: 24, arch: 'kurta_citizen', heading: 0.3, mode: 'talk', vidhanaAnchored: true },
+      { x: 11, y: baseY + 3.0, z: 22, arch: 'saree_woman', heading: -0.4, mode: 'walk', vidhanaAnchored: true },
+      { x: -8, y: baseY + 3.0, z: -2, arch: 'kurta_citizen', heading: Math.PI * 0.5, mode: 'talk', vidhanaAnchored: true },
+      { x: 9, y: baseY + 3.0, z: -5, arch: 'elder', heading: -Math.PI * 0.5, mode: 'talk', vidhanaAnchored: true },
+      { x: -6, y: baseY + 8.4, z: -3, arch: 'kurta_citizen', heading: Math.PI, mode: 'talk', vidhanaAnchored: true },
+      { x: 6, y: baseY + 8.4, z: -3, arch: 'saree_woman', heading: Math.PI, mode: 'talk', vidhanaAnchored: true },
+      { x: 75, y: baseY + 8.4, z: -2, arch: 'elder', heading: Math.PI, mode: 'talk', vidhanaAnchored: true },
+      { x: -75, y: baseY + 8.4, z: -2, arch: 'it_pro', heading: 0, mode: 'phone', vidhanaAnchored: true },
+      // Cubbon Park / Queen's Circle / KR Circle
+      { x: 185, y: getGeo1mTerrainY(185, 118), z: 118, arch: 'traffic_police', heading: -Math.PI * 0.5, mode: 'talk' },
+      { x: -175, y: getGeo1mTerrainY(-175, 116), z: 116, arch: 'traffic_police', heading: Math.PI * 0.5, mode: 'talk' },
+      { x: 68, y: getGeo1mTerrainY(68, 128), z: 128, arch: 'vendor', heading: Math.PI, mode: 'talk' },
+      { x: -65, y: getGeo1mTerrainY(-65, 126), z: 126, arch: 'student', heading: 0.2, mode: 'walk' },
+    ];
+
+    for (let i = 0; i < spawns.length; i++) {
+      const sp = spawns[i];
+      const arch = sp.arch || archetypes[i % archetypes.length];
+      const rig = createArchetypeHuman(arch, i + 40, this.textures);
+      rig.group.position.set(sp.x, sp.y, sp.z);
+      rig.group.rotation.y = sp.heading;
+      this.scene.add(rig.group);
+      this.npcs.push({
+        rig,
+        archetype: arch,
+        x: sp.x,
+        y: sp.y,
+        z: sp.z,
+        vx: 0,
+        vz: 0,
+        heading: sp.heading,
+        speed: sp.vidhanaAnchored ? 0.95 : 1.45,
+        stridePhase: Math.random() * 6,
+        routineTimer: 3 + Math.random() * 5,
+        routineMode: sp.mode,
+        expression: i % 3 === 0 ? 'happy' : 'neutral',
+        lineIndex: i % NPC_DIALOGUE_LINES.length,
+        hitReactTimer: 0,
+        knockdownTimer: 0,
+        vidhanaAnchored: sp.vidhanaAnchored,
+      });
+    }
+  }
+
   private populateStreetDogs(): void {
     const hubs = ['mg_road', 'kr_market', 'indiranagar', 'koramangala', 'jayanagar'] as const;
     const cols = [0xc28549, 0x3f3f46, 0xd6a168, 0x926036, 0xa16207];
@@ -915,7 +1422,18 @@ export class BengaluruEngine {
       sl.shadow.camera.bottom = -frustum;
       sl.shadow.camera.updateProjectionMatrix();
     }
-    this.camera.far = q === 'ultra' ? 2400 : q === 'high' ? 2000 : q === 'medium' ? 1600 : 1150;
+    this.camera.far =
+      this.worldMode === 'geo_1m'
+        ? q === 'low'
+          ? 3400
+          : 4800
+        : q === 'ultra'
+        ? 2400
+        : q === 'high'
+        ? 2000
+        : q === 'medium'
+        ? 1600
+        : 1150;
     this.camera.updateProjectionMatrix();
     const w = this.container.clientWidth || window.innerWidth;
     const h = this.container.clientHeight || window.innerHeight;
@@ -932,8 +1450,10 @@ export class BengaluruEngine {
       (this.settings.graphicsQuality === 'high' || this.settings.graphicsQuality === 'ultra');
     if (useComposer && this.composer) {
       if (this.bloomPass) {
-        const isNight = this.timeOfDayHours < 6 || this.timeOfDayHours >= 19;
-        this.bloomPass.strength = isNight ? 0.24 : 0.09;
+        const snap = this.world.skySystem?.getSnapshot();
+        const nightFactor = snap ? snap.nightFactor : (this.timeOfDayHours < 6 || this.timeOfDayHours >= 19 ? 1 : 0);
+        const twilightFactor = snap ? snap.twilightFactor : 0;
+        this.bloomPass.strength = 0.08 + twilightFactor * 0.08 + nightFactor * 0.16;
       }
       this.composer.render();
     } else {
@@ -1371,14 +1891,14 @@ export class BengaluruEngine {
       const exitAngles = [v.heading + Math.PI * 0.5, v.heading - Math.PI * 0.5, v.heading + Math.PI];
       let chosenX = v.x + Math.sin(exitAngles[0]) * sideDist;
       let chosenZ = v.z + Math.cos(exitAngles[0]) * sideDist;
-      let chosenY = getFlyoverDeckY(chosenX, chosenZ);
+      let chosenY = this.getSurfaceY(chosenX, chosenZ, v.y);
       let bestPenalty = Infinity;
       for (const ang of exitAngles) {
         const cx = v.x + Math.sin(ang) * sideDist;
         const cz = v.z + Math.cos(ang) * sideDist;
         const [rx, rz] = this.resolveBuildingCollision(cx, cz, 0.55, v.y);
-        const cy = getFlyoverDeckY(rx, rz);
-        const water = isPointInWater(rx, rz);
+        const cy = this.getSurfaceY(rx, rz, v.y);
+        const water = this.checkWaterAt(rx, rz);
         const pen = Math.hypot(rx - cx, rz - cz) * 10 + (water ? 50 : 0) + (Math.abs(cy - v.y) > 2.5 ? 100 : 0);
         if (pen < bestPenalty) {
           bestPenalty = pen;
@@ -1552,6 +2072,10 @@ export class BengaluruEngine {
           this.boardMetroTrain();
           return;
         }
+        if (bestTrig.id === 'interchange_transfer') {
+          this.switchInterchangeLine();
+          return;
+        }
       }
       return;
     }
@@ -1690,6 +2214,64 @@ export class BengaluruEngine {
       }
     }
 
+    // 3b. Vidhana Soudha Exterior / Interior Interactive Triggers (Twin Elevators, Chambers, Archives)
+    if (this.worldMode === 'geo_1m') {
+      const vh = this.world.getVidhanaHandles?.();
+      if (vh) {
+        let bestTrig: (typeof vh.triggers)[number] | null = null;
+        let bestD = Infinity;
+        for (const trig of vh.triggers) {
+          const d = Math.hypot(this.playerX - trig.x, this.playerZ - trig.z);
+          if (d < trig.radius && Math.abs(this.playerY - trig.y) < 3.4 && d < bestD) {
+            bestD = d;
+            bestTrig = trig;
+          }
+        }
+        if (bestTrig) {
+          if (bestTrig.kind === 'elevator') {
+            const relCur = this.playerY - vh.baseY;
+            let curIdx = 1;
+            let bestDiff = Infinity;
+            for (let fi = 0; fi < VIDHANA_FLOOR_LEVELS.length; fi++) {
+              const df = Math.abs(relCur - VIDHANA_FLOOR_LEVELS[fi].relY);
+              if (df < bestDiff) {
+                bestDiff = df;
+                curIdx = fi;
+              }
+            }
+            const nextIdx = (curIdx + 1) % VIDHANA_FLOOR_LEVELS.length;
+            this.vidhanaFloorIndex = nextIdx;
+            const elevIdx = bestTrig.id.includes('east') ? 1 : 0;
+            const dest = vh.teleportToFloor(elevIdx, nextIdx);
+            this.playerX = dest.x;
+            this.playerY = dest.y;
+            this.playerZ = dest.z;
+            this.playerVy = 0;
+            this.isGrounded = true;
+            this.audio.playPickup();
+            this.showToast(`Vidhana Soudha Lift → ${VIDHANA_FLOOR_LEVELS[nextIdx].label}`);
+            this.emitHud(true);
+            return;
+          }
+          if (bestTrig.kind === 'seat') {
+            this.isSitting = true;
+            this.playerX = bestTrig.x;
+            this.playerZ = bestTrig.z;
+            this.audio.playPickup();
+            this.showToast(bestTrig.message || bestTrig.label);
+            this.emitHud(true);
+            return;
+          }
+          if (bestTrig.kind === 'inspect') {
+            this.audio.playPickup();
+            this.showToast(bestTrig.message || bestTrig.label);
+            this.emitHud(true);
+            return;
+          }
+        }
+      }
+    }
+
     if (!this.activeMission) {
       for (const m of MISSIONS) {
         if (Math.hypot(this.playerX - m.startX, this.playerZ - m.startZ) < 10) {
@@ -1700,10 +2282,17 @@ export class BengaluruEngine {
     }
 
     // 4. Walkable Namma Metro Station Entry & Rail/Bus Hubs
+    const metroEnterRadius = this.worldMode === 'geo_1m' ? 26 : 11;
     for (const ms of METRO_STATIONS) {
-      if (Math.hypot(this.playerX - ms.x, this.playerZ - ms.z) < 11) {
+      const xz = getStationWorldXZ(ms, this.worldMode);
+      if (Math.hypot(this.playerX - xz.x, this.playerZ - xz.z) < metroEnterRadius) {
         if (ms.status === 'under_construction') {
           this.showToast(`${ms.name} (${ms.line.toUpperCase()} Line) is under construction — boarding closed.`);
+          this.emitHud(true);
+          return;
+        }
+        if (ms.status === 'trials') {
+          this.showToast(`${ms.name} (Blue Line) is in trial runs — passenger boarding not open yet.`);
           this.emitHud(true);
           return;
         }
@@ -1988,7 +2577,66 @@ export class BengaluruEngine {
     return [...ROAD_SEGMENTS, ...this.customRoads];
   }
 
-  public teleportToDistrict(districtId: DistrictId): void {
+  public teleportToGeoPoint(tx: number, tz: number, label: string, latLonLabel?: string): void {
+    if (this.worldMode === 'geo_1m' && this.world.syncFloatingOrigin) {
+      const sync = this.world.syncFloatingOrigin(tx, tz);
+      this.floatingOriginX = sync.floatingOriginX;
+      this.floatingOriginZ = sync.floatingOriginZ;
+      if (sync.collidersChanged) {
+        this.buildColliderSpatialGrid();
+      }
+    }
+    const baseTy = this.getSurfaceY(tx, tz, this.getTerrainY(tx, tz));
+    const [safeX, safeZ] = this.resolveBuildingCollision(tx, tz, this.activeVehicle ? 2.8 : 1.4, baseTy);
+    const ty = this.getSurfaceY(safeX, safeZ, baseTy);
+    if (this.activeVehicle) {
+      this.activeVehicle.x = safeX;
+      this.activeVehicle.z = safeZ;
+      this.activeVehicle.y = ty;
+      this.activeVehicle.speed = 0;
+    } else {
+      this.playerX = safeX;
+      this.playerZ = safeZ;
+      this.playerY = ty;
+    }
+    this.currentCamPos.set(
+      safeX - Math.sin(this.playerHeading) * 3.95,
+      ty + 1.88,
+      safeZ - Math.cos(this.playerHeading) * 3.95
+    );
+    this.currentLookAt.set(safeX, ty + 1.12, safeZ);
+    this.syncRenderFloatingOrigin(false);
+    this.showToast(`Fast traveled to ${label}${latLonLabel ? ` (${latLonLabel})` : ''}`);
+    this.emitHud(true);
+  }
+
+  public teleportToDistrict(districtId: DistrictId | string): void {
+    if (this.worldMode === 'geo_1m') {
+      const nb = GEO_NEIGHBOURHOODS.find((item) => item.id === districtId);
+      if (nb) {
+        const p = latLonToGeo1m(nb.lat, nb.lon);
+        this.teleportToGeoPoint(
+          p.x + 8,
+          p.z + 8,
+          nb.name,
+          `${nb.lat.toFixed(4)}°N, ${nb.lon.toFixed(4)}°E`
+        );
+        return;
+      }
+      const d = DISTRICTS.find((item) => item.id === districtId);
+      if (d) {
+        const p = latLonToGeo1m(d.lat, d.lon);
+        this.discoveredDistricts.add(d.id);
+        this.teleportToGeoPoint(
+          p.x + 8,
+          p.z + 8,
+          d.name,
+          `${d.lat.toFixed(4)}°N, ${d.lon.toFixed(4)}°E`
+        );
+      }
+      return;
+    }
+
     const d = DISTRICTS.find((item) => item.id === districtId);
     if (!d) return;
     const tx = d.x + 8;
@@ -2286,7 +2934,7 @@ export class BengaluruEngine {
   // === Walkable 3D Namma Metro Station & Train Ride ===
   public enterMetroStation(stationId: string): void {
     const st = METRO_STATIONS.find((s) => s.id === stationId);
-    if (!st || st.status === 'under_construction') return;
+    if (!st || st.status === 'under_construction' || st.status === 'trials') return;
     if (this.activeVehicle) this.handleInteractOrVehicle();
     this.metroReturnPos.set(this.playerX, this.playerY, this.playerZ);
     const validTicket = this.metroTickets.find((t) => !t.used && (t.fromId === st.id || t.line === st.line));
@@ -2349,7 +2997,7 @@ export class BengaluruEngine {
       smartCardBalance: this.smartCardBalance,
       exitGateCleared: true,
       coachCount: this.metroSim.coachCount,
-      activeCoachIndex: 2,
+      activeCoachIndex: 3,
       farePaid: 0,
       announcement: ui.metroWelcome(st.kannadaName, st.name),
     };
@@ -2362,6 +3010,46 @@ export class BengaluruEngine {
     this.audio.setInteriorMuffled(true);
     this.audio.playMetroChime();
     speakKannadaOrEnglish(this.metroJourney.announcement, this.settings.language);
+    this.emitHud(true);
+  }
+
+  public switchInterchangeLine(targetLine?: MetroLineId): void {
+    if (this.metroJourney.phase === 'none') return;
+    const curSt = METRO_STATIONS.find((s) => s.id === this.metroJourney.stationId);
+    if (!curSt || !curSt.interchangeWith || curSt.interchangeWith.length === 0) {
+      this.showToast('This station is not an operational interchange hub.');
+      return;
+    }
+    const candidates = METRO_STATIONS.filter(
+      (s) =>
+        s.id !== curSt.id &&
+        s.status === 'operational' &&
+        (targetLine ? s.line === targetLine : curSt.interchangeWith!.includes(s.line)) &&
+        Math.hypot((s.geo1mX ?? s.x) - (curSt.geo1mX ?? curSt.x), (s.geo1mZ ?? s.z) - (curSt.geo1mZ ?? curSt.z)) < 500
+    );
+    const nextPlatform = candidates[0];
+    if (!nextPlatform) {
+      this.showToast('Connecting corridor at this hub is currently under construction / trials.');
+      return;
+    }
+    this.metroJourney.stationId = nextPlatform.id;
+    this.metroJourney.stationName = nextPlatform.name;
+    this.metroJourney.stationKannada = nextPlatform.kannadaName;
+    this.metroJourney.line = nextPlatform.line;
+    this.metroJourney.elevatedStation = nextPlatform.elevated;
+    this.metroJourney.interchangeStationName = nextPlatform.name;
+    this.trainPhase = 'approaching';
+    this.metroJourney.trainWaitSec = 4.0;
+    this.trainDoorOpen = 0;
+    this.metroSim.configureStation(
+      nextPlatform.line,
+      nextPlatform.name,
+      nextPlatform.kannadaName,
+      nextPlatform.elevated,
+      true
+    );
+    this.audio.playMetroChime();
+    this.showToast(`Transferred via Interchange Skybridge to ${nextPlatform.line.toUpperCase()} Line Platform (${nextPlatform.name})!`);
     this.emitHud(true);
   }
 
@@ -2433,13 +3121,14 @@ export class BengaluruEngine {
   public buyMetroTicket(fromId: string, toId: string): MetroTicket | null {
     const fromSt = METRO_STATIONS.find((s) => s.id === fromId);
     const toSt = METRO_STATIONS.find((s) => s.id === toId);
-    if (!fromSt || !toSt || toSt.status === 'under_construction') {
-      this.showToast('Selected destination is unavailable or under construction.');
+    if (!fromSt || !toSt || fromSt.status !== 'operational' || toSt.status !== 'operational') {
+      this.showToast('Selected corridor/station is currently under construction or trial runs.');
       return null;
     }
-    const routeStations = this.router.findMetroRouteStations(fromSt.id, toSt.id, METRO_STATIONS);
-    const stops = Math.max(1, routeStations.length > 1 ? routeStations.length - 1 : Math.abs(toSt.order - fromSt.order));
-    const fare = computeBmrclMetroFare(stops, false);
+    const computed = computeMetroRoute(fromSt.id, toSt.id, METRO_STATIONS);
+    const stops = computed ? Math.max(1, computed.stops) : Math.max(1, Math.abs(toSt.order - fromSt.order));
+    const distanceKm = computed ? computed.distanceKm : Math.round(stops * 1.18 * 10) / 10;
+    const fare = computed ? computed.fare : calculateDistanceKmBmrclFare(distanceKm, false);
     if (this.cash < fare && this.bankBalance < fare) {
       this.showToast(`Insufficient funds (₹${fare} Metro fare required).`);
       return null;
@@ -2457,6 +3146,9 @@ export class BengaluruEngine {
       toName: toSt.name,
       line: toSt.line,
       fare,
+      distanceKm,
+      stopsCount: stops,
+      interchangeNames: computed?.interchanges ?? [],
       qrCode: `NM-${fromSt.line.slice(0, 2).toUpperCase()}-${Math.floor(100000 + Math.random() * 899999)}`,
       timestamp: this.istClockLabel,
       used: false,
@@ -2467,7 +3159,7 @@ export class BengaluruEngine {
       this.metroJourney.destinationName = toSt.name;
     }
     this.audio.playPickup();
-    this.showToast(`Metro QR Ticket issued to ${toSt.name} (₹${fare}). Pass Security & Scan at Gate!`);
+    this.showToast(`Metro QR Ticket issued to ${toSt.name} (${distanceKm} km · ₹${fare}). Pass Security & Scan at Gate!`);
     this.emitHud(true);
     return ticket;
   }
@@ -2531,8 +3223,16 @@ export class BengaluruEngine {
       this.emitHud(true);
       return;
     }
-    const stops = Math.max(1, this.metroRouteIds.length > 1 ? this.metroRouteIds.length - 1 : 2);
-    const fare = computeBmrclMetroFare(stops, this.smartCardOwned);
+    const computed =
+      this.metroRouteIds.length >= 2
+        ? computeMetroRoute(this.metroRouteIds[0], this.metroRouteIds[this.metroRouteIds.length - 1], METRO_STATIONS)
+        : null;
+    const stops = computed ? Math.max(1, computed.stops) : Math.max(1, this.metroRouteIds.length - 1 || 2);
+    const fare = computed
+      ? this.smartCardOwned
+        ? computed.smartCardFare
+        : computed.fare
+      : computeBmrclMetroFare(stops, this.smartCardOwned);
     if (this.smartCardOwned && this.smartCardBalance >= fare) {
       this.smartCardBalance -= fare;
       this.metroJourney.smartCardBalance = this.smartCardBalance;
@@ -2594,7 +3294,7 @@ export class BengaluruEngine {
     this.boardingTimer = 0.65;
     this.metroJourney.boardingTransition = true;
     this.audio.playMetroChime();
-    this.showToast('Boarding Namma Metro train...');
+    this.showToast('Boarding Namma Metro 6-Coach train...');
     this.emitHud(true);
   }
 
@@ -2608,22 +3308,14 @@ export class BengaluruEngine {
         (s) => s.line === this.metroJourney.line && s.status === 'operational' && s.id !== this.metroJourney.stationId
       );
 
-    const routeStations =
+    const computed =
       startSt && destSt
-        ? this.router.findMetroRouteStations(startSt.id, destSt.id, METRO_STATIONS)
-        : [];
+        ? computeMetroRoute(startSt.id, destSt.id, METRO_STATIONS)
+        : null;
+    const routeStations = computed?.stations ?? [];
     this.metroRouteIds = routeStations.map((s) => s.id);
-    const lines: MetroLineId[] = [];
-    routeStations.forEach((s) => {
-      if (lines[lines.length - 1] !== s.line) lines.push(s.line);
-    });
-    let interchangeName: string | null = null;
-    for (let i = 1; i < routeStations.length; i++) {
-      if (routeStations[i].line !== routeStations[i - 1].line) {
-        interchangeName = routeStations[i - 1].name;
-        break;
-      }
-    }
+    const lines: MetroLineId[] = computed?.lines ?? [this.metroJourney.line];
+    const interchangeName = computed?.interchanges[0] ?? null;
 
     this.metroJourney.phase = 'riding';
     this.metroJourney.trainPhase = 'moving';
@@ -2688,7 +3380,9 @@ export class BengaluruEngine {
         destSt.elevated,
         Boolean(destSt.interchangeWith?.length)
       );
-      this.metroReturnPos.set(destSt.x + 8, getFlyoverDeckY(destSt.x + 8, destSt.z + 10), destSt.z + 10);
+      const destXZ = getStationWorldXZ(destSt, this.worldMode);
+      const exitY = this.getSurfaceY(destXZ.x + 8, destXZ.z + 14);
+      this.metroReturnPos.set(destXZ.x + 8, exitY, destXZ.z + 14);
       const dist = getDistrictAt(destSt.x, destSt.z);
       this.discoveredDistricts.add(dist.id);
     }
@@ -2761,7 +3455,7 @@ export class BengaluruEngine {
       smartCardBalance: this.smartCardBalance,
       exitGateCleared: true,
       coachCount: this.metroSim.coachCount,
-      activeCoachIndex: 2,
+      activeCoachIndex: 3,
       farePaid: 0,
       announcement: '',
     };
@@ -2774,9 +3468,10 @@ export class BengaluruEngine {
     this.metroFarePaid = 0;
     this.audio.setInteriorMuffled(false);
     if (wasArrived && destSt) {
-      this.playerX = destSt.x + 8;
-      this.playerZ = destSt.z + 10;
-      this.playerY = getFlyoverDeckY(this.playerX, this.playerZ);
+      const destXZ = getStationWorldXZ(destSt, this.worldMode);
+      this.playerX = destXZ.x + 8;
+      this.playerZ = destXZ.z + 14;
+      this.playerY = this.getSurfaceY(this.playerX, this.playerZ);
       const dist = getDistrictAt(destSt.x, destSt.z);
       this.discoveredDistricts.add(dist.id);
       this.showToast(`Arrived at ${destSt.name} (${destSt.kannadaName})!`);
@@ -3134,12 +3829,25 @@ export class BengaluruEngine {
   }
 
   public updateSettings(next: Partial<GameSettings>): void {
+    const prevMode = this.settings.worldMode;
     this.settings = { ...this.settings, ...next };
-    if (next.timePreset === 'morning') this.timeOfDayHours = 9.5;
-    else if (next.timePreset === 'golden') this.timeOfDayHours = 17.6;
+    if (next.worldMode && next.worldMode !== prevMode) {
+      persistWorldMode(next.worldMode);
+      window.location.reload();
+      return;
+    }
+    const solarWin = getBengaluruSolarWindow(this.istDayOfYear);
+    if (next.timePreset === 'sunrise') this.timeOfDayHours = solarWin.sunriseHour + 0.16;
+    else if (next.timePreset === 'morning') this.timeOfDayHours = 9.0;
+    else if (next.timePreset === 'day') this.timeOfDayHours = 13.0;
+    else if (next.timePreset === 'golden') this.timeOfDayHours = solarWin.sunsetHour - 0.55;
+    else if (next.timePreset === 'sunset') this.timeOfDayHours = solarWin.sunsetHour - 0.12;
     else if (next.timePreset === 'night') this.timeOfDayHours = 22.5;
     else if (next.timePreset === 'ist_realtime') {
       this.timeOfDayHours = getIndiaStandardTime().hoursDecimal;
+    }
+    if (next.timePreset) {
+      this.syncAtmosphereStep(0.016, false, true);
     }
 
     if (next.graphicsQuality && !this.isSoftwareGl) {
@@ -3147,6 +3855,68 @@ export class BengaluruEngine {
     }
     this.audio.setSettings(this.settings.sfxOn, this.settings.radioOn);
     this.emitHud(true);
+  }
+
+  private syncAtmosphereStep(dt: number, inPocket: boolean, snapTransitions: boolean): void {
+    const anchor = this.cityShowcaseActive
+      ? { x: this.currentLookAt.x, z: this.currentLookAt.z }
+      : this.getResolvedExternalAnchor();
+
+    const effectiveHours = this.studioActive
+      ? this.studioLighting === 'golden_hour'
+        ? 17.65
+        : this.studioLighting === 'night_neon'
+        ? 22.3
+        : this.studioLighting === 'softbox'
+        ? 12.2
+        : 11.0
+      : this.timeOfDayHours;
+
+    const effectiveWeather = this.studioActive ? 'clear' : this.settings.weather;
+    this.world.updateAtmosphere(
+      effectiveHours,
+      effectiveWeather,
+      anchor.x - this.floatingOriginX,
+      anchor.z - this.floatingOriginZ,
+      this.elapsed,
+      dt,
+      () => this.audio.playThunder(),
+      inPocket,
+      this.settings.graphicsQuality,
+      Boolean(this.settings.useLegacySky),
+      snapTransitions,
+      this.istDayOfYear,
+      anchor.x,
+      anchor.z
+    );
+
+    const snap = this.world.skySystem?.getSnapshot();
+    const nightW = snap ? snap.nightFactor : (effectiveHours < 6 || effectiveHours >= 19 ? 1 : 0);
+    const twilightW = snap ? snap.twilightFactor : 0;
+    const overcastW = snap ? Math.min(1, snap.cloudDarkness * 1.1) : 0;
+
+    if (!inPocket && !this.studioActive) {
+      this.world.skySystem?.syncEnvironmentReflection(this.renderer, this.elapsed, snapTransitions);
+    }
+
+    const baseEnv = 0.54 - overcastW * 0.16 + twilightW * 0.04;
+    this.scene.environmentIntensity = inPocket
+      ? 0.45
+      : THREE.MathUtils.lerp(baseEnv, 0.22, nightW);
+
+    const dayExposure = 0.90 - overcastW * 0.03;
+    const twilightExposure = 0.97;
+    const nightExposure = 0.92;
+    this.renderer.toneMappingExposure =
+      dayExposure * Math.max(0, 1 - nightW - twilightW) +
+      twilightExposure * twilightW +
+      nightExposure * nightW;
+
+    if (this.studioActive && this.studioLighting === 'softbox') {
+      this.world.hemiLight.intensity = 1.45;
+      this.world.sunLight.intensity = 1.55;
+      this.scene.environmentIntensity = 0.65;
+    }
   }
 
   public getSettings(): GameSettings {
@@ -3204,14 +3974,19 @@ export class BengaluruEngine {
         ? METRO_STATIONS.find((s) => s.id === this.metroJourney.destinationId)
         : null;
       if (this.metroJourney.phase === 'riding' && st && dest) {
+        const sXZ = getStationWorldXZ(st, this.worldMode);
+        const dXZ = getStationWorldXZ(dest, this.worldMode);
         const u = this.metroJourney.rideProgress;
         return {
-          x: THREE.MathUtils.lerp(st.x, dest.x, u),
-          z: THREE.MathUtils.lerp(st.z, dest.z, u),
+          x: THREE.MathUtils.lerp(sXZ.x, dXZ.x, u),
+          z: THREE.MathUtils.lerp(sXZ.z, dXZ.z, u),
           label: `Metro → ${dest.name}`,
         };
       }
-      if (st) return { x: st.x, z: st.z, label: st.name };
+      if (st) {
+        const sXZ = getStationWorldXZ(st, this.worldMode);
+        return { x: sXZ.x, z: sXZ.z, label: st.name };
+      }
       return {
         x: this.metroReturnPos.x,
         z: this.metroReturnPos.z,
@@ -3229,6 +4004,9 @@ export class BengaluruEngine {
     }
     const px = this.activeVehicle ? this.activeVehicle.x : this.playerX;
     const pz = this.activeVehicle ? this.activeVehicle.z : this.playerZ;
+    if (this.worldMode === 'geo_1m') {
+      return { x: px, z: pz, label: classifyGeoZone1m(px, pz).nearest.name };
+    }
     return { x: px, z: pz, label: getDistrictAt(px, pz).name };
   }
 
@@ -3333,7 +4111,11 @@ export class BengaluruEngine {
           ? { x: this.currentLookAt.x, z: this.currentLookAt.z, label: this.cityShowcaseLabel || 'Bengaluru Showcase' }
           : this.getResolvedExternalAnchor();
         const inPocket = !this.cityShowcaseActive && (!!this.activeInterior || this.metroJourney.phase !== 'none');
-        this.partitionStats = this.world.partition.updateStreaming(anchor.x, anchor.z, this.settings.graphicsQuality);
+        this.interiors.group.visible = !this.cityShowcaseActive && !!this.activeInterior;
+        this.metroSim.group.visible = !this.cityShowcaseActive && this.metroJourney.phase !== 'none';
+        if (this.worldMode !== 'geo_1m') {
+          this.partitionStats = this.world.partition.updateStreaming(anchor.x, anchor.z, this.settings.graphicsQuality);
+        }
 
         if (this.activeRoute && Math.hypot(anchor.x - this.activeRoute.targetX, anchor.z - this.activeRoute.targetZ) < 12) {
           const dest = this.activeRoute.destinationName;
@@ -3344,51 +4126,15 @@ export class BengaluruEngine {
           this.showToast(`Arrived at ${dest}!`);
         }
 
-        const effectiveHours = this.studioActive
-          ? this.studioLighting === 'golden_hour'
-            ? 17.5
-            : this.studioLighting === 'night_neon'
-            ? 22.3
-            : this.studioLighting === 'softbox'
-            ? 12.2
-            : 11.0
-          : this.timeOfDayHours;
-
-        const effectiveWeather = this.studioActive ? 'clear' : this.settings.weather;
-        this.world.updateAtmosphere(
-          effectiveHours,
-          effectiveWeather,
-          anchor.x,
-          anchor.z,
-          this.elapsed,
-          dt,
-          () => this.audio.playThunder(),
-          inPocket
-        );
-        const effNight = effectiveHours < 6 || effectiveHours >= 19;
-        const effGolden = (effectiveHours >= 6 && effectiveHours < 8.5) || (effectiveHours >= 16.8 && effectiveHours < 19);
-        const effOvercast =
-          effectiveWeather === 'light_rain' ||
-          effectiveWeather === 'monsoon' ||
-          effectiveWeather === 'thunderstorm' ||
-          effectiveWeather === 'cloudy' ||
-          effectiveWeather === 'fog';
-        this.scene.environmentIntensity = inPocket
-          ? 0.45
-          : effNight
-          ? 0.16
-          : effOvercast
-          ? 0.36
-          : effGolden
-          ? 0.48
-          : 0.52;
-        this.renderer.toneMappingExposure = effNight ? 0.88 : effGolden ? 0.94 : 0.9;
-        if (this.studioActive && this.studioLighting === 'softbox') {
-          this.world.hemiLight.intensity = 1.45;
-          this.world.sunLight.intensity = 1.55;
-          this.scene.environmentIntensity = 0.65;
+        this.syncAtmosphereStep(dt, inPocket, this.snapAtmosphereNextFrame);
+        this.snapAtmosphereNextFrame = false;
+        const skySnap = this.world.skySystem?.getSnapshot();
+        const nightFactor = skySnap ? skySnap.nightFactor : 0;
+        if (!inPocket) {
+          this.world.updateOpenWorldTrains?.(dt, this.elapsed, anchor.x, anchor.z, nightFactor);
         }
         this.updateCamera(dt);
+        this.syncRenderFloatingOrigin(inPocket);
 
         const speedNorm = this.activeVehicle
           ? Math.min(1, Math.abs(this.activeVehicle.speed) / VEHICLE_SPECS[this.activeVehicle.kind].maxSpeed)
@@ -3833,23 +4579,32 @@ export class BengaluruEngine {
       }
     }
 
-    const guard = constrainToFlyoverGuardrails(
-      curX,
-      curZ,
-      y,
-      fp.halfW,
-      this.getAllRoads(),
-      SILK_BOARD_FLYOVER_LOOP
-    );
     let hitGuardrail = false;
-    if (guard.hit) {
-      curX = guard.x;
-      curZ = guard.z;
-      hitGuardrail = true;
+    if (this.worldMode === 'geo_1m') {
+      const clamped = this.world.constrainFlyoverGuardrails?.(curX, curZ, y, fp.halfW);
+      if (clamped) {
+        curX = clamped[0];
+        curZ = clamped[1];
+        hitGuardrail = true;
+      }
+    } else {
+      const guard = constrainToFlyoverGuardrails(
+        curX,
+        curZ,
+        y,
+        fp.halfW,
+        this.getAllRoads(),
+        SILK_BOARD_FLYOVER_LOOP
+      );
+      if (guard.hit) {
+        curX = guard.x;
+        curZ = guard.z;
+        hitGuardrail = true;
+      }
     }
 
     let inDeepWater = false;
-    const water = isPointInWater(curX, curZ);
+    const water = this.checkWaterAt(curX, curZ);
     if (water) {
       const wx = (curX - water.x) / water.rx;
       const wz = (curZ - water.z) / water.rz;
@@ -3940,8 +4695,9 @@ export class BengaluruEngine {
       return [nx, nz];
     }
 
-    let nx = THREE.MathUtils.clamp(x, -WORLD_HALF_SIZE, WORLD_HALF_SIZE);
-    let nz = THREE.MathUtils.clamp(z, -WORLD_HALF_SIZE, WORLD_HALF_SIZE);
+    const activeHalf = this.getActiveHalfSize();
+    let nx = THREE.MathUtils.clamp(x, -activeHalf, activeHalf);
+    let nz = THREE.MathUtils.clamp(z, -activeHalf, activeHalf);
 
     const cell = this.colliderCellSize;
     const gx0 = Math.floor((nx - radius - 2) / cell);
@@ -3957,7 +4713,7 @@ export class BengaluruEngine {
         for (const c of bucket) {
           if (checked.has(c)) continue;
           checked.add(c);
-          if (currentY > c.height + 0.5) continue;
+          if (currentY > c.height + 0.45 || currentY + 1.65 < (c.minY ?? -50)) continue;
 
           if (
             c.rotationY &&
@@ -4095,8 +4851,8 @@ export class BengaluruEngine {
     }
 
     const inPocket = !!this.activeInterior || this.metroJourney.phase !== 'none';
-    const water = inPocket ? null : isPointInWater(this.playerX, this.playerZ);
-    this.isSwimming = !!water && this.playerY <= getGradedTerrainY(this.playerX, this.playerZ) + 0.5;
+    const water = inPocket ? null : this.checkWaterAt(this.playerX, this.playerZ);
+    this.isSwimming = !!water && this.playerY <= this.getTerrainY(this.playerX, this.playerZ) + 0.5;
 
     const wantsSprint = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
     const sprinting = wantsSprint && this.stamina > 4 && (moveFwd !== 0 || moveRight !== 0);
@@ -4230,7 +4986,7 @@ export class BengaluruEngine {
       ? this.metroSim.getFloorY(this.playerX, this.playerZ, this.elevatorY)
       : this.activeInterior
       ? this.interiors.pockets[this.activeInterior].floorY
-      : getFlyoverDeckY(this.playerX, this.playerZ);
+      : this.getSurfaceY(this.playerX, this.playerZ, this.playerY);
 
     const ridingElev =
       inStation &&
@@ -4289,8 +5045,16 @@ export class BengaluruEngine {
         ? 0.28
         : 0
       : THREE.MathUtils.clamp(
-          (getFlyoverDeckY(this.playerX + Math.sin(this.playerHeading) * 0.32, this.playerZ + Math.cos(this.playerHeading) * 0.32) -
-            getFlyoverDeckY(this.playerX - Math.sin(this.playerHeading) * 0.32, this.playerZ - Math.cos(this.playerHeading) * 0.32)) *
+          (this.getSurfaceY(
+            this.playerX + Math.sin(this.playerHeading) * 0.32,
+            this.playerZ + Math.cos(this.playerHeading) * 0.32,
+            this.playerY
+          ) -
+            this.getSurfaceY(
+              this.playerX - Math.sin(this.playerHeading) * 0.32,
+              this.playerZ - Math.cos(this.playerHeading) * 0.32,
+              this.playerY
+            )) *
             0.65,
           -0.35,
           0.35
@@ -4450,7 +5214,7 @@ export class BengaluruEngine {
 
     v.x = rx;
     v.z = rz;
-    const targetY = getFlyoverDeckY(v.x, v.z);
+    const targetY = this.getSurfaceY(v.x, v.z, v.y);
     v.y = THREE.MathUtils.damp(v.y, targetY, 16, dt);
 
     v.rig.group.position.set(v.x, v.y, v.z);
@@ -4520,13 +5284,18 @@ export class BengaluruEngine {
   }
 
   private updateVehicleLights(v: SimVehicle, braking: boolean): void {
-    const isNight = this.timeOfDayHours < 6.5 || this.timeOfDayHours >= 18.5;
-    const hlIntensity = this.headlightsOn ? (isNight ? 2.2 : 0.65) : 0.05;
+    const duskOrNight = this.timeOfDayHours < 6.7 || this.timeOfDayHours >= 17.7;
+    const lowVisWeather =
+      this.settings.weather === 'light_rain' ||
+      this.settings.weather === 'monsoon' ||
+      this.settings.weather === 'thunderstorm' ||
+      this.settings.weather === 'fog';
+    const hlIntensity = this.headlightsOn ? (duskOrNight ? 2.25 : lowVisWeather ? 1.4 : 0.65) : 0.05;
     v.rig.headlights.forEach((m) => {
       (m.material as THREE.MeshStandardMaterial).emissiveIntensity = hlIntensity;
     });
     v.rig.taillights.forEach((m) => {
-      (m.material as THREE.MeshStandardMaterial).emissiveIntensity = braking ? 2.2 : 0.35;
+      (m.material as THREE.MeshStandardMaterial).emissiveIntensity = braking ? 2.2 : duskOrNight ? 0.55 : 0.35;
     });
   }
 
@@ -4682,7 +5451,7 @@ export class BengaluruEngine {
         if (this.arrestStage !== 'none' && this.arrestStage !== 'pursuit') {
           v.speed = THREE.MathUtils.damp(v.speed, 0, 8, dt);
           this.updateVehicleLights(v, true);
-          v.y = getFlyoverDeckY(v.x, v.z);
+          v.y = this.getSurfaceY(v.x, v.z, v.y);
           v.rig.group.position.set(v.x, v.y, v.z);
           v.rig.group.rotation.y = v.heading;
           continue;
@@ -4755,6 +5524,116 @@ export class BengaluruEngine {
           this.damagePlayer(8 * dt);
         }
         this.updateVehicleLights(v, chaseSpeed < 1);
+      } else if (this.worldMode === 'geo_1m' && v.gisSpine && v.gisSpine.pts.length >= 2) {
+        if (distToPlayer > 1100 && GIS_TRAFFIC_SPINES.length > 0) {
+          const nearby = GIS_TRAFFIC_SPINES.filter(
+            (sp) =>
+              sp.pts.length >= 3 &&
+              px >= sp.minX - 650 &&
+              px <= sp.maxX + 650 &&
+              pz >= sp.minZ - 650 &&
+              pz <= sp.maxZ + 650
+          );
+          const pickSpine =
+            nearby.length > 0 ? nearby[aiCounter % nearby.length] : GIS_TRAFFIC_SPINES[aiCounter % GIS_TRAFFIC_SPINES.length];
+          const nearIdx = pickSpine.pts.findIndex(
+            (pt) => Math.hypot(pt.x - px, pt.z - pz) > 130 && Math.hypot(pt.x - px, pt.z - pz) < 760
+          );
+          if (nearIdx >= 0 && nearIdx < pickSpine.pts.length - 1) {
+            v.gisSpine = pickSpine;
+            v.roadSegIdx = nearIdx;
+            v.roadT = 0.25;
+            v.aiDir = pickSpine.oneWay ? 1 : aiCounter % 2 === 0 ? 1 : -1;
+            const fp = this.getVehicleFootprint(v.kind);
+            const maxL = Math.max(1.3, pickSpine.halfW - fp.halfW - 0.55);
+            v.laneOffset = -v.aiDir * Math.min(3.4, maxL);
+            const spPt = pickSpine.pts[nearIdx];
+            v.x = spPt.x + spPt.nx * v.laneOffset;
+            v.z = spPt.z + spPt.nz * v.laneOffset;
+            v.y = spPt.y;
+            v.heading = Math.atan2(spPt.tx * v.aiDir, spPt.tz * v.aiDir);
+          }
+        }
+
+        let targetSpeed = spec.maxSpeed * (rushHour ? 0.42 : 0.56);
+        const fwdX = Math.sin(v.heading);
+        const fwdZ = Math.cos(v.heading);
+        let queuedBehind = false;
+        for (const other of this.vehicles) {
+          if (other === v) continue;
+          const dx = other.x - v.x;
+          const dz = other.z - v.z;
+          const d = Math.hypot(dx, dz);
+          if (d < 13.0 && Math.abs(other.y - v.y) < 3.5) {
+            const fwdDot = dx * fwdX + dz * fwdZ;
+            const latDot = Math.abs(dx * fwdZ - dz * fwdX);
+            if (fwdDot > 2.2 && latDot < 2.2) {
+              targetSpeed = 0;
+              queuedBehind = true;
+              break;
+            }
+          }
+        }
+        if (distToPlayer < 11.5 && Math.abs(this.playerY - v.y) < 3.5) {
+          const pFwd = (this.playerX - v.x) * fwdX + (this.playerZ - v.z) * fwdZ;
+          if (pFwd > 1.5) {
+            targetSpeed = 0;
+            queuedBehind = true;
+          }
+        }
+        v.speed = THREE.MathUtils.damp(v.speed, targetSpeed, 4.5, dt);
+        this.updateVehicleLights(v, targetSpeed < 1.5 || queuedBehind);
+
+        const gPts = v.gisSpine.pts;
+        const idx = Math.max(0, Math.min(gPts.length - 2, v.roadSegIdx));
+        const ga = gPts[idx];
+        const gb = gPts[idx + 1];
+        const gdx = gb.x - ga.x;
+        const gdz = gb.z - ga.z;
+        const gLen = Math.hypot(gdx, gdz) || 1;
+        v.roadT += ((v.speed * dt) / gLen) * v.aiDir;
+        if (v.roadT > 1) {
+          v.roadT = 0;
+          v.roadSegIdx = idx + 1;
+          if (v.roadSegIdx >= gPts.length - 1) {
+            if (v.gisSpine.oneWay) {
+              v.roadSegIdx = 0;
+            } else {
+              v.roadSegIdx = gPts.length - 2;
+              v.roadT = 1;
+              v.aiDir = -1;
+              v.laneOffset = -v.laneOffset;
+            }
+          }
+        } else if (v.roadT < 0) {
+          v.roadT = 1;
+          v.roadSegIdx = idx - 1;
+          if (v.roadSegIdx < 0) {
+            v.roadSegIdx = 0;
+            v.roadT = 0;
+            v.aiDir = 1;
+            v.laneOffset = -v.laneOffset;
+          }
+        }
+        const aIdx = Math.max(0, Math.min(gPts.length - 2, v.roadSegIdx));
+        const ca = gPts[aIdx];
+        const cb = gPts[aIdx + 1];
+        const cdx = cb.x - ca.x;
+        const cdz = cb.z - ca.z;
+        const cLen = Math.hypot(cdx, cdz) || 1;
+        const nx = -cdz / cLen;
+        const nz = cdx / cLen;
+        const rawX = ca.x + cdx * v.roadT + nx * v.laneOffset;
+        const rawZ = ca.z + cdz * v.roadT + nz * v.laneOffset;
+        const spineY = ca.y + (cb.y - ca.y) * v.roadT;
+        v.x = rawX;
+        v.z = rawZ;
+        v.y = v.gisSpine.isFlyover ? spineY : this.getSurfaceY(v.x, v.z, spineY);
+        const desiredH = Math.atan2(cdx * v.aiDir, cdz * v.aiDir);
+        let hDiff = desiredH - v.heading;
+        while (hDiff > Math.PI) hDiff -= Math.PI * 2;
+        while (hDiff < -Math.PI) hDiff += Math.PI * 2;
+        v.heading += hDiff * Math.min(1, 6 * dt);
       } else if (v.roadPoints && v.roadPoints.length >= 2) {
         let localCongestionFactor = rushHour ? 0.8 : 1.0;
         for (const zs of zoneScores) {
@@ -5028,7 +5907,7 @@ export class BengaluruEngine {
         v.heading += hDiff * Math.min(1, 6 * dt);
       }
 
-      v.y = getFlyoverDeckY(v.x, v.z);
+      v.y = this.getSurfaceY(v.x, v.z, v.y);
       v.rig.group.position.set(v.x, v.y, v.z);
       v.rig.group.rotation.y = v.heading;
       v.rig.wheels.forEach((w) => (w.rotation.x += v.speed * dt * 2.2));
@@ -5128,7 +6007,7 @@ export class BengaluruEngine {
         const nz = npc.z + Math.cos(npc.heading) * npc.speed * dt;
         // Crosswalk curb pause: wait if stepping onto road during green traffic flow at signaled junction
         let pauseForCrosswalk = false;
-        if (!isPointOnRoad(npc.x, npc.z) && isPointOnRoad(nx, nz)) {
+        if (this.worldMode !== 'geo_1m' && !isPointOnRoad(npc.x, npc.z) && isPointOnRoad(nx, nz)) {
           const cycleT = this.elapsed % 24;
           for (const sig of this.world.trafficSignals) {
             if (Math.hypot(sig.x - npc.x, sig.z - npc.z) < 16) {
@@ -5146,7 +6025,8 @@ export class BengaluruEngine {
           npc.vz = 0;
           pose = 'idle';
         } else {
-          const [rx, rz] = this.resolveBuildingCollision(nx, nz, 0.45, getGradedTerrainY(nx, nz));
+          const npcCurY = npc.y ?? this.getSurfaceY(npc.x, npc.z, 0);
+          const [rx, rz] = this.resolveBuildingCollision(nx, nz, 0.45, npcCurY);
           if (Math.hypot(rx - nx, rz - nz) > 0.05) npc.heading += Math.PI * 0.7;
           const dist = Math.hypot(rx - npc.x, rz - npc.z);
           npc.vx = (rx - npc.x) / Math.max(0.001, dt);
@@ -5167,7 +6047,14 @@ export class BengaluruEngine {
         pose = 'talk';
       }
 
-      npc.rig.group.position.set(npc.x, getGradedTerrainY(npc.x, npc.z), npc.z);
+      const npcY =
+        this.worldMode === 'geo_1m'
+          ? npc.vidhanaAnchored
+            ? (npc.y ?? this.getSurfaceY(npc.x, npc.z, npc.y))
+            : this.getSurfaceY(npc.x, npc.z, npc.y)
+          : getGradedTerrainY(npc.x, npc.z);
+      npc.y = npcY;
+      npc.rig.group.position.set(npc.x - this.floatingOriginX, npcY, npc.z - this.floatingOriginZ);
       npc.rig.group.rotation.y = npc.heading;
 
       const distPlayer = Math.hypot(npc.x - px, npc.z - pz);
@@ -5403,7 +6290,7 @@ export class BengaluruEngine {
           off.heading = Math.atan2(dx, dz);
           off.x += (dx / d) * off.speed * dt;
           off.z += (dz / d) * off.speed * dt;
-          off.y = getFlyoverDeckY(off.x, off.z);
+          off.y = this.getSurfaceY(off.x, off.z, off.y);
           off.stridePhase += off.speed * dt * 2.2;
         }
         off.rig.group.position.set(off.x, off.y, off.z);
@@ -5436,7 +6323,7 @@ export class BengaluruEngine {
           const exitAngle = av.heading + Math.PI * 0.5;
           this.playerX = av.x + Math.sin(exitAngle) * 2.2;
           this.playerZ = av.z + Math.cos(exitAngle) * 2.2;
-          this.playerY = getFlyoverDeckY(this.playerX, this.playerZ);
+          this.playerY = this.getSurfaceY(this.playerX, this.playerZ, av.y);
           if (av.rig.riderGroup) av.rig.riderGroup.visible = false;
           this.activeVehicle = null;
           if (this.cameraMode === 'cockpit') this.cameraMode = 'chase';
@@ -5505,7 +6392,7 @@ export class BengaluruEngine {
         const step = Math.min(d, 3.0 * dt);
         this.playerX += (dx / d) * step;
         this.playerZ += (dz / d) * step;
-        this.playerY = getFlyoverDeckY(this.playerX, this.playerZ);
+        this.playerY = this.getSurfaceY(this.playerX, this.playerZ, this.playerY);
         this.playerHeading = Math.atan2(dx, dz);
         this.playerStridePhase += step * 2.1;
       }
@@ -5529,7 +6416,7 @@ export class BengaluruEngine {
         const side = idx === 0 ? -1.0 : 1.0;
         off.x = this.playerX + Math.cos(this.playerHeading) * side;
         off.z = this.playerZ - Math.sin(this.playerHeading) * side;
-        off.y = getFlyoverDeckY(off.x, off.z);
+        off.y = this.getSurfaceY(off.x, off.z, off.y);
         off.heading = this.playerHeading;
         off.stridePhase += (d > 0.35 ? 3.0 * dt * 2.1 : 0);
         off.rig.group.position.set(off.x, off.y, off.z);
@@ -5597,7 +6484,7 @@ export class BengaluruEngine {
         ev.speed = THREE.MathUtils.damp(ev.speed, 22, 4.0, dt);
         ev.x += Math.sin(ev.heading) * ev.speed * dt;
         ev.z += Math.cos(ev.heading) * ev.speed * dt;
-        ev.y = getFlyoverDeckY(ev.x, ev.z);
+        ev.y = this.getSurfaceY(ev.x, ev.z, ev.y);
         ev.rig.group.position.set(ev.x, ev.y, ev.z);
         ev.rig.group.rotation.y = ev.heading;
         ev.rig.wheels.forEach((w) => (w.rotation.x += ev.speed * dt * 2.2));
@@ -5617,7 +6504,7 @@ export class BengaluruEngine {
         this.enterInterior('police_jail');
         this.interiorReturnPos.set(
           this.arrestTargetStation.x + 6,
-          getFlyoverDeckY(this.arrestTargetStation.x + 6, this.arrestTargetStation.z + 8),
+          this.getSurfaceY(this.arrestTargetStation.x + 6, this.arrestTargetStation.z + 8, 0),
           this.arrestTargetStation.z + 8
         );
         this.arrestStage = 'booking_jail';
@@ -5648,7 +6535,7 @@ export class BengaluruEngine {
       const mg = getDistrictCenter('mg_road');
       this.playerX = mg.x;
       this.playerZ = mg.z;
-      this.playerY = getFlyoverDeckY(mg.x, mg.z);
+      this.playerY = this.getSurfaceY(mg.x, mg.z, 0);
       this.cash = Math.max(0, this.cash - 500);
       this.showToast('Recovered at St. Martha Medical Hub (-₹500 treatment fee).');
     }
@@ -5658,12 +6545,15 @@ export class BengaluruEngine {
     const px = this.activeVehicle ? this.activeVehicle.x : this.playerX;
     const pz = this.activeVehicle ? this.activeVehicle.z : this.playerZ;
 
-    const district = getDistrictAt(px, pz);
-    if (!this.discoveredDistricts.has(district.id)) {
-      this.discoveredDistricts.add(district.id);
+    const geoHit = this.worldMode === 'geo_1m' ? classifyGeoZone1m(px, pz).nearest : null;
+    const legacyDistrict = getDistrictAt(px, pz);
+    const discoveryId = (geoHit ? `geo1m_${geoHit.id}` : legacyDistrict.id) as DistrictId;
+    const discoveryName = geoHit ? geoHit.name : legacyDistrict.name;
+    if (!this.discoveredDistricts.has(discoveryId)) {
+      this.discoveredDistricts.add(discoveryId);
       this.cash += 1000;
       this.audio.playPickup();
-      this.showToast(`District Discovered: ${district.name} (+₹1,000)`);
+      this.showToast(`District Discovered: ${discoveryName} (+₹1,000)`);
     }
 
     for (const col of COLLECTIBLES) {
@@ -5707,7 +6597,7 @@ export class BengaluruEngine {
       tz = cp.z;
     }
 
-    const ty = getFlyoverDeckY(tx, tz);
+    const ty = this.getSurfaceY(tx, tz, 0);
     this.world.missionBeacon.visible = true;
     this.world.missionBeacon.position.set(tx, ty, tz);
 
@@ -5843,9 +6733,11 @@ export class BengaluruEngine {
         for (const c of bucket) {
           if (_camRayChecked.has(c)) continue;
           _camRayChecked.add(c);
+          const colMinY = c.minY ?? -50;
           if (pivotY > c.height + 0.45 && camPos.y > c.height + 0.45) continue;
+          if (pivotY < colMinY - 0.35 && camPos.y < colMinY - 0.35) continue;
 
-          const cMinY = Math.min(pivotY, camPos.y) - 6.0;
+          const cMinY = Math.max(colMinY - 0.25, Math.min(pivotY, camPos.y) - 6.0);
           const cMaxY = c.height + 0.35;
           let hitT = 2;
 
@@ -5910,12 +6802,12 @@ export class BengaluruEngine {
     }
 
     if (allowTerrainClamp) {
-      let maxGroundY = getGradedTerrainY(camPos.x, camPos.z);
+      let maxGroundY = this.getTerrainY(camPos.x, camPos.z);
       for (let i = 1; i <= 4; i++) {
         const u = 0.25 + (i / 4) * 0.75;
         const sx = pivotX + (camPos.x - pivotX) * u;
         const sz = pivotZ + (camPos.z - pivotZ) * u;
-        const gy = getGradedTerrainY(sx, sz);
+        const gy = this.getTerrainY(sx, sz);
         if (gy > maxGroundY) maxGroundY = gy;
       }
       const floorClearY = maxGroundY + 0.45;
@@ -5939,6 +6831,22 @@ export class BengaluruEngine {
   }
 
   private updateCamera(dt: number): void {
+    if (this.qaCameraOverride) {
+      this.currentCamPos.copy(this.qaCameraOverride.pos);
+      this.currentLookAt.copy(this.qaCameraOverride.look);
+      this.camera.position.set(
+        this.currentCamPos.x - this.floatingOriginX,
+        this.currentCamPos.y,
+        this.currentCamPos.z - this.floatingOriginZ
+      );
+      this.camera.lookAt(
+        this.currentLookAt.x - this.floatingOriginX,
+        this.currentLookAt.y,
+        this.currentLookAt.z - this.floatingOriginZ
+      );
+      return;
+    }
+
     const escortingCar =
       this.arrestStage === 'driving_to_station' ? this.arrestEscortVehicle : null;
     const camVehicle = this.activeVehicle || escortingCar;
@@ -6148,7 +7056,16 @@ export class BengaluruEngine {
 
     const inStation = this.metroJourney.phase !== 'none';
     const interiorPocket = this.activeInterior ? this.interiors.pockets[this.activeInterior] : null;
+    const vidhanaHandles = this.worldMode === 'geo_1m' ? this.world.getVidhanaHandles?.() : null;
+    const inVidhanaShell = Boolean(
+      !this.activeVehicle &&
+        vidhanaHandles &&
+        Math.abs(px - vidhanaHandles.originWorldX) < 105 &&
+        Math.abs(pz - vidhanaHandles.originWorldZ) < 42 &&
+        py < vidhanaHandles.baseY + 23.0
+    );
     const inIndoor = inStation || !!interiorPocket;
+    const allowCamTerrainClamp = !inIndoor && !inVidhanaShell;
 
     if (!this.activeVehicle && this.cameraMode === 'closeup') {
       const totalYaw = heading + this.camYawOffset;
@@ -6160,7 +7077,7 @@ export class BengaluruEngine {
         pz - Math.cos(totalYaw) * closeDist * Math.cos(this.camPitch)
       );
       _camPivot.set(px, py + 1.48, pz);
-      this.resolveCameraCollision(px, py + 1.48, pz, _camDesired, 1.02, py, !inIndoor);
+      this.resolveCameraCollision(px, py + 1.48, pz, _camDesired, 1.02, py, allowCamTerrainClamp);
 
       this.currentCamPos.x = THREE.MathUtils.damp(this.currentCamPos.x, _camDesired.x, 12, dt);
       this.currentCamPos.y = THREE.MathUtils.damp(this.currentCamPos.y, _camDesired.y, 12, dt);
@@ -6177,7 +7094,7 @@ export class BengaluruEngine {
         this.currentCamPos.y = THREE.MathUtils.clamp(this.currentCamPos.y, b.minY, b.maxY);
         this.currentCamPos.z = THREE.MathUtils.clamp(this.currentCamPos.z, b.minZ, b.maxZ);
       } else {
-        this.resolveCameraCollision(px, py + 1.48, pz, this.currentCamPos, 1.02, py, true);
+        this.resolveCameraCollision(px, py + 1.48, pz, this.currentCamPos, 1.02, py, allowCamTerrainClamp);
       }
 
       this.currentLookAt.x = THREE.MathUtils.damp(this.currentLookAt.x, _camPivot.x, 14, dt);
@@ -6202,6 +7119,8 @@ export class BengaluruEngine {
       ? inStation
         ? THREE.MathUtils.clamp(3.35 + this.camDistanceOffset * 0.4, 2.2, 4.8)
         : THREE.MathUtils.clamp(2.65 + this.camDistanceOffset * 0.35, 1.8, 3.8)
+      : inVidhanaShell
+      ? THREE.MathUtils.clamp(3.1 + this.camDistanceOffset * 0.5, 2.0, 4.6)
       : THREE.MathUtils.clamp(
           (isCinematic ? 3.15 : 3.95) + this.camDistanceOffset,
           2.35,
@@ -6209,7 +7128,7 @@ export class BengaluruEngine {
         );
     const heightOffset = camVehicle
       ? THREE.MathUtils.clamp((isCinematic ? 1.4 : 3.1) + this.camHeightOffset, 0.9, 5.2)
-      : inIndoor
+      : inIndoor || inVidhanaShell
       ? THREE.MathUtils.clamp(1.42 + this.camHeightOffset * 0.4, 1.0, 2.2)
       : THREE.MathUtils.clamp((isCinematic ? 1.32 : 1.48) + this.camHeightOffset, 0.95, 2.75);
     const lookTargetY = py + (camVehicle ? 1.45 : isCinematic ? 1.16 : 1.12);
@@ -6222,7 +7141,7 @@ export class BengaluruEngine {
     _camPivot.set(px, lookTargetY, pz);
 
     if (!inIndoor) {
-      this.resolveCameraCollision(px, lookTargetY, pz, _camIdeal, camVehicle ? 2.4 : 1.05, py, true);
+      this.resolveCameraCollision(px, lookTargetY, pz, _camIdeal, camVehicle ? 2.4 : 1.05, py, allowCamTerrainClamp);
     }
 
     this.currentCamPos.x = THREE.MathUtils.damp(this.currentCamPos.x, _camIdeal.x, 10, dt);
@@ -6241,7 +7160,7 @@ export class BengaluruEngine {
       this.currentCamPos.y = THREE.MathUtils.clamp(this.currentCamPos.y, b.minY, b.maxY);
       this.currentCamPos.z = THREE.MathUtils.clamp(this.currentCamPos.z, b.minZ, b.maxZ);
     } else {
-      this.resolveCameraCollision(px, lookTargetY, pz, this.currentCamPos, camVehicle ? 2.4 : 1.05, py, true);
+      this.resolveCameraCollision(px, lookTargetY, pz, this.currentCamPos, camVehicle ? 2.4 : 1.05, py, allowCamTerrainClamp);
     }
 
     this.currentLookAt.x = THREE.MathUtils.damp(this.currentLookAt.x, _camPivot.x, 14, dt);
@@ -6264,9 +7183,17 @@ export class BengaluruEngine {
     const anchor = this.getResolvedExternalAnchor();
     const px = anchor.x;
     const pz = anchor.z;
-    const district = getDistrictAt(px, pz);
-    const latLon = worldToLatLon(px, pz);
-    const utm = worldToUtm43N(px, pz);
+    const isGeo1m = this.worldMode === 'geo_1m';
+    const geoZoneHit = isGeo1m ? classifyGeoZone1m(px, pz) : null;
+    const legacyDistrict = getDistrictAt(px, pz);
+    const districtName = geoZoneHit ? geoZoneHit.nearest.name : legacyDistrict.name;
+    const districtKannada = geoZoneHit
+      ? `${geoZoneHit.zone} Zone · ${geoZoneHit.nearest.sectorId}`
+      : legacyDistrict.kannadaName;
+    const geoZoneName = geoZoneHit ? geoZoneHit.zone : legacyDistrict.region;
+    const sector = getSectorCoords(px, pz);
+    const latLon = isGeo1m ? geo1mToLatLon(px, pz) : worldToLatLon(px, pz);
+    const utm = isGeo1m ? geo1mToUtm43N(px, pz) : worldToUtm43N(px, pz);
     const prof = PROTAGONIST_PRESETS[this.playerCustom.protagonistId];
 
     let nearPrompt: string | null = null;
@@ -6294,28 +7221,62 @@ export class BengaluruEngine {
       } else if (this.isSitting) {
         nearPrompt = 'Relaxing · Press F or move to stand';
       } else {
-        for (const lm of LANDMARK_MARKERS) {
-          if (Math.hypot(px - lm.x, pz - lm.z) < 7.5) {
-            if (lm.type === 'garage') {
-              nearPrompt = `At ${lm.name} — Open Garage to customize`;
-              nearGarage = true;
-            } else if (lm.type === 'interior') {
-              const owned = !lm.price || (lm.interiorId && this.ownedProperties.includes(lm.interiorId));
-              nearPrompt = owned
-                ? `Press F to enter ${lm.name}`
-                : `${lm.name} (₹${lm.price?.toLocaleString()}) — Purchase in Phone -> Homes`;
-            } else if (lm.type === 'safehouse') {
-              nearPrompt = `Press F to rest at ${lm.name}`;
-            } else if (lm.type === 'petrol') {
-              nearPrompt = `Press F to refuel & repair at ${lm.name}`;
-            } else if (lm.type === 'darshini') {
-              nearPrompt = `Press F for Masala Dosa & Kaapi (₹80, +40 HP) at ${lm.name}`;
-            } else if (lm.type === 'atm') {
-              nearPrompt = `Press F to withdraw ₹2,500 at ${lm.name}`;
-            } else if (lm.type === 'bench') {
-              nearPrompt = `Press F to sit on ${lm.name}`;
+        if (this.worldMode === 'geo_1m') {
+          const vh = this.world.getVidhanaHandles?.();
+          if (vh) {
+            let bestTrig: (typeof vh.triggers)[number] | null = null;
+            let bestD = Infinity;
+            for (const trig of vh.triggers) {
+              const d = Math.hypot(px - trig.x, pz - trig.z);
+              if (d < trig.radius && Math.abs(this.playerY - trig.y) < 3.4 && d < bestD) {
+                bestD = d;
+                bestTrig = trig;
+              }
             }
-            break;
+            if (bestTrig) {
+              if (bestTrig.kind === 'elevator') {
+                const relCur = this.playerY - vh.baseY;
+                let curIdx = 1;
+                let bestDiff = Infinity;
+                for (let fi = 0; fi < VIDHANA_FLOOR_LEVELS.length; fi++) {
+                  const df = Math.abs(relCur - VIDHANA_FLOOR_LEVELS[fi].relY);
+                  if (df < bestDiff) {
+                    bestDiff = df;
+                    curIdx = fi;
+                  }
+                }
+                const nextFloor = VIDHANA_FLOOR_LEVELS[(curIdx + 1) % VIDHANA_FLOOR_LEVELS.length];
+                nearPrompt = `Press F: Vidhana Lift → ${nextFloor.id} (${nextFloor.label})`;
+              } else {
+                nearPrompt = bestTrig.label;
+              }
+            }
+          }
+        }
+        if (!nearPrompt) {
+          for (const lm of LANDMARK_MARKERS) {
+            if (Math.hypot(px - lm.x, pz - lm.z) < 7.5) {
+              if (lm.type === 'garage') {
+                nearPrompt = `At ${lm.name} — Open Garage to customize`;
+                nearGarage = true;
+              } else if (lm.type === 'interior') {
+                const owned = !lm.price || (lm.interiorId && this.ownedProperties.includes(lm.interiorId));
+                nearPrompt = owned
+                  ? `Press F to enter ${lm.name}`
+                  : `${lm.name} (₹${lm.price?.toLocaleString()}) — Purchase in Phone -> Homes`;
+              } else if (lm.type === 'safehouse') {
+                nearPrompt = `Press F to rest at ${lm.name}`;
+              } else if (lm.type === 'petrol') {
+                nearPrompt = `Press F to refuel & repair at ${lm.name}`;
+              } else if (lm.type === 'darshini') {
+                nearPrompt = `Press F for Masala Dosa & Kaapi (₹80, +40 HP) at ${lm.name}`;
+              } else if (lm.type === 'atm') {
+                nearPrompt = `Press F to withdraw ₹2,500 at ${lm.name}`;
+              } else if (lm.type === 'bench') {
+                nearPrompt = `Press F to sit on ${lm.name}`;
+              }
+              break;
+            }
           }
         }
       }
@@ -6385,8 +7346,10 @@ export class BengaluruEngine {
 
     let nearStation: HudSnapshot['nearStation'] = null;
     if (this.metroJourney.phase === 'none' && !this.activeInterior) {
+      const metroNearRadius = this.worldMode === 'geo_1m' ? 26 : 11;
       for (const ms of METRO_STATIONS) {
-        if (Math.hypot(px - ms.x, pz - ms.z) < 11) {
+        const xz = getStationWorldXZ(ms, this.worldMode);
+        if (Math.hypot(px - xz.x, pz - xz.z) < metroNearRadius) {
           nearStation = {
             id: ms.id,
             name: ms.name,
@@ -6399,6 +7362,8 @@ export class BengaluruEngine {
             nearPrompt =
               ms.status === 'under_construction'
                 ? `${ms.name} (${ms.line.toUpperCase()} Line) — Under Construction (Boarding Unavailable)`
+                : ms.status === 'trials'
+                ? `${ms.name} (Blue Line) — Trial Runs Only (No Passenger Service Yet)`
                 : `Press F to enter ${ms.name} (${ms.line.toUpperCase()} Line)`;
           }
           break;
@@ -6437,13 +7402,22 @@ export class BengaluruEngine {
         ? 'Game-Time Cycle'
         : `Preset (${this.settings.timePreset})`;
 
+    const perfMem = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory;
+    const jsHeapMB = perfMem ? Math.round((perfMem.usedJSHeapSize / (1024 * 1024)) * 10) / 10 : null;
+    const renderInfo = this.renderer.info;
+
+    const city1b = this.world.getCity1BStats?.();
     const debugTelemetry: DebugTelemetry = {
+      worldMode: this.worldMode,
+      sectorId: sector.id,
+      floatingOriginX: this.floatingOriginX,
+      floatingOriginZ: this.floatingOriginZ,
       worldX: Number((this.activeVehicle ? this.activeVehicle.x : this.playerX).toFixed(2)),
       worldY: Number((this.activeVehicle ? this.activeVehicle.y : this.playerY).toFixed(2)),
       worldZ: Number((this.activeVehicle ? this.activeVehicle.z : this.playerZ).toFixed(2)),
       anchorX: Number(px.toFixed(2)),
       anchorZ: Number(pz.toFixed(2)),
-      resolvedLocation: `${anchor.label} (${district.name})`,
+      resolvedLocation: `${anchor.label} (${districtName})`,
       movementState: this.movementState,
       cameraMode: this.cameraMode,
       cameraPos: [
@@ -6455,8 +7429,31 @@ export class BengaluruEngine {
       activeVehiclesCount: this.vehicles.filter((v) => v.rig.group.visible).length,
       activeNpcsCount: this.npcs.filter((n) => n.rig.group.visible).length,
       policeCount: policeBlips.length,
+      drawCalls: renderInfo.render.calls,
+      triangles: renderInfo.render.triangles,
+      geometries: renderInfo.memory.geometries,
+      textures: renderInfo.memory.textures,
+      jsHeapMB,
       renderError: this.renderError,
+      loadedSectorCount: city1b?.loadedSectorCount ?? this.world.partition.getStats().totalCells,
+      loadedBuildingCount: city1b?.loadedBuildingCount ?? this.world.cityStats?.totalBuildings ?? 0,
+      visibleLandmarkCount: city1b?.visibleLandmarkCount ?? 0,
+      activeLodTierSummary: city1b?.activeLodTierSummary ?? 'Legacy 1:12.5',
+      geoDataSourceStatus: city1b?.geoDataSourceStatus ?? 'LEGACY_COMPACT',
+      lastSectorLoadMs: city1b?.lastSectorLoadMs ?? 0,
     };
+
+    if (typeof window !== 'undefined') {
+      (window as unknown as { __nammaDebugStats?: unknown }).__nammaDebugStats = {
+        ...debugTelemetry,
+        fps: this.currentFps,
+        geoZoneName,
+        lat: Number(latLon.lat.toFixed(6)),
+        lon: Number(latLon.lon.toFixed(6)),
+        utmEasting: Math.round(utm.easting),
+        utmNorthing: Math.round(utm.northing),
+      };
+    }
 
     const nearPassengerPrompt =
       this.metroJourney.phase === 'riding' || this.metroJourney.phase === 'arrived'
@@ -6489,6 +7486,27 @@ export class BengaluruEngine {
     const canUseSmartCard = nearTriggerCheck('smart_card_kiosk');
     const canPassSecurity = nearTriggerCheck('security_scan') && !this.securityCleared;
     const canScanExitGate = nearTriggerCheck('exit_gate') && !this.exitGateCleared;
+    const curStationObj =
+      this.metroJourney.phase !== 'none'
+        ? METRO_STATIONS.find((s) => s.id === this.metroJourney.stationId)
+        : null;
+    const canSwitchInterchange = Boolean(
+      curStationObj &&
+        curStationObj.interchangeWith &&
+        curStationObj.interchangeWith.some((targetLine) =>
+          METRO_STATIONS.some(
+            (other) =>
+              other.id !== curStationObj.id &&
+              other.line === targetLine &&
+              other.status === 'operational' &&
+              Math.hypot(
+                (other.geo1mX ?? other.x) - (curStationObj.geo1mX ?? curStationObj.x),
+                (other.geo1mZ ?? other.z) - (curStationObj.geo1mZ ?? curStationObj.z)
+              ) < 500
+          )
+        )
+    );
+    const liveMetroTrains = this.world.getOpenWorldTrainSnapshots?.() ?? [];
 
     this.onHudUpdate({
       health: Math.round(this.health),
@@ -6504,8 +7522,8 @@ export class BengaluruEngine {
       isEvading: this.isEvading,
       protagonistId: this.playerCustom.protagonistId,
       protagonistName: prof.name,
-      districtName: district.name,
-      districtKannada: district.kannadaName,
+      districtName,
+      districtKannada,
       discoveredDistricts: Array.from(this.discoveredDistricts),
       totalDistricts: DISTRICTS.length,
       playerX: px,
@@ -6591,9 +7609,16 @@ export class BengaluruEngine {
       nearPassengerPrompt,
       canSitInTrain,
       canHoldRail,
+      canSwitchInterchange,
+      liveMetroTrains,
       cityShowcaseActive: this.cityShowcaseActive,
       cityShowcaseLabel: this.cityShowcaseLabel,
       fps: this.currentFps,
+      worldMode: this.worldMode,
+      sectorId: sector.id,
+      floatingOriginX: this.floatingOriginX,
+      floatingOriginZ: this.floatingOriginZ,
+      geoZoneName,
       debugTelemetry,
     });
   }
@@ -6625,6 +7650,7 @@ export class BengaluruEngine {
     for (const npc of this.npcs) disposeHumanRig(npc.rig);
     this.audio.dispose();
     this.textures.dispose();
+    this.world.skySystem?.dispose();
     if (this.envMapTexture) {
       this.envMapTexture.dispose();
       this.envMapTexture = null;

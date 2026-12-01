@@ -26,7 +26,9 @@ import {
   DISTRICTS,
   GROCERY_ITEMS,
   LANDMARK_MARKERS,
+  METRO_LINE_COLORS,
   METRO_STATIONS,
+  computeMetroRoute,
 } from '../game/bengaluruData';
 import { LANGUAGE_LABELS } from '../game/localization';
 import { listSaveSlots } from '../game/saveSystem';
@@ -142,6 +144,10 @@ export const SmartphoneOverlay: React.FC<SmartphoneOverlayProps> = ({
   );
   const [toStationId, setToStationId] = useState<string>(
     operationalStations.find((s) => s.id !== fromStationId)?.id || operationalStations[1]?.id || 'indiranagar_m'
+  );
+  const phoneMetroRoute = useMemo(
+    () => computeMetroRoute(fromStationId, toStationId, METRO_STATIONS),
+    [fromStationId, toStationId]
   );
 
   const slots = useMemo<Array<SaveSlotSummary | null>>(() => {
@@ -589,13 +595,49 @@ export const SmartphoneOverlay: React.FC<SmartphoneOverlayProps> = ({
                     ))}
                 </select>
               </div>
+              {phoneMetroRoute ? (
+                <div className="rounded-lg border border-slate-800 bg-slate-950 p-2 text-[10px] space-y-1">
+                  <div className="flex items-center justify-between text-slate-300 tabular-nums">
+                    <span>
+                      {phoneMetroRoute.distanceKm.toFixed(1)} km · {phoneMetroRoute.stops} stops · ~{phoneMetroRoute.estimatedMin}m
+                    </span>
+                    <span className="font-mono font-bold text-emerald-400">
+                      QR ₹{phoneMetroRoute.fare} · Card ₹{phoneMetroRoute.smartCardFare}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5 text-slate-400">
+                    {phoneMetroRoute.lines.map((ln) => (
+                      <span key={ln} className="inline-flex items-center gap-1 capitalize text-slate-200">
+                        <span
+                          className="inline-block h-2 w-2 rounded-full"
+                          style={{ backgroundColor: METRO_LINE_COLORS[ln] }}
+                        />
+                        {ln}
+                      </span>
+                    ))}
+                    {phoneMetroRoute.interchanges.length > 0 && (
+                      <span className="text-sky-300">
+                        · via {phoneMetroRoute.interchanges.join(', ')}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-[10px] text-amber-300">
+                  Disconnected operational corridors (Pink South Elev. isolated until Pink UG opens).
+                </div>
+              )}
+              <div className="text-[10px] text-slate-400">
+                Blue Line: Trials only (no boarding) · Pink North UG: Under construction.
+              </div>
               <div className="flex gap-2">
                 <button
                   type="button"
+                  disabled={!phoneMetroRoute}
                   onClick={() => onBuyMetroTicket(fromStationId, toStationId)}
-                  className="flex-1 rounded-lg bg-purple-500 py-2 text-xs font-bold text-white hover:bg-purple-400"
+                  className="flex-1 rounded-lg bg-purple-500 py-2 text-xs font-bold text-white hover:bg-purple-400 disabled:opacity-40"
                 >
-                  Buy QR Ticket
+                  Buy QR Ticket {phoneMetroRoute ? `(₹${phoneMetroRoute.fare})` : ''}
                 </button>
                 {hud.metroJourney.phase === 'none' && (
                   <button
@@ -635,12 +677,16 @@ export const SmartphoneOverlay: React.FC<SmartphoneOverlayProps> = ({
                             {t.fromName} → {t.toName}
                           </span>
                         </div>
-                        <div className="font-mono-hud text-[10px] text-amber-400">
+                        <div className="font-mono text-[10px] text-amber-400 tabular-nums">
                           <QrCode className="mr-1 inline h-3 w-3" />
                           {t.qrCode} · ₹{t.fare}
+                          {typeof t.distanceKm === 'number' ? ` · ${t.distanceKm.toFixed(1)} km` : ''}
                         </div>
                         <div className="text-[10px] text-slate-400">
                           {t.used ? 'Scanned / Used' : 'Active QR · Ready for Gate'}
+                          {t.interchangeNames && t.interchangeNames.length > 0
+                            ? ` · via ${t.interchangeNames.join(', ')}`
+                            : ''}
                         </div>
                       </div>
                     </div>

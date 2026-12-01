@@ -105,6 +105,28 @@ export function getIndiaStandardTime(): {
   }
 }
 
+export function getBengaluruSolarWindow(dayOfYear = 120): {
+  sunriseHour: number;
+  sunsetHour: number;
+  solarNoonHour: number;
+  declRad: number;
+  latRad: number;
+} {
+  const latRad = (12.9716 * Math.PI) / 180;
+  const declRad = ((23.44 * Math.PI) / 180) * Math.sin(((2 * Math.PI) / 365) * (dayOfYear - 81));
+  const cosHa0 = Math.max(-0.99, Math.min(0.99, -Math.tan(latRad) * Math.tan(declRad)));
+  const halfDayHours = (Math.acos(cosHa0) * 180) / Math.PI / 15;
+  // Bengaluru longitude correction vs IST 82.5°E meridian: (82.5 - 77.5946) * 4 min = +19.62 min = +0.327 hr
+  const solarNoonHour = 12.327;
+  return {
+    sunriseHour: solarNoonHour - halfDayHours,
+    sunsetHour: solarNoonHour + halfDayHours,
+    solarNoonHour,
+    declRad,
+    latRad,
+  };
+}
+
 /**
  * Calculates accurate solar elevation, sunrise, and sunset for Bengaluru (12.9716°N, 77.5946°E)
  * from local solar time in IST (UTC+5:30).
@@ -113,17 +135,10 @@ export function getBengaluruSolarTimes(
   hoursDecimal: number,
   dayOfYear = 120
 ): { sunrise: string; sunset: string; elevationDeg: number } {
-  const latRad = (12.9716 * Math.PI) / 180;
-  // Equation of time & declination approximation
-  const declRad = (23.44 * Math.PI) / 180 * Math.sin(((2 * Math.PI) / 365) * (dayOfYear - 81));
-  const cosHa0 = Math.max(-0.99, Math.min(0.99, -Math.tan(latRad) * Math.tan(declRad)));
-  const halfDayHours = (Math.acos(cosHa0) * 180) / Math.PI / 15;
-  // Bengaluru longitude correction vs IST 82.5°E meridian: (82.5 - 77.5946) * 4 min = +19.62 min = +0.327 hr
-  const solarNoonIst = 12.327;
-  const sunriseH = solarNoonIst - halfDayHours;
-  const sunsetH = solarNoonIst + halfDayHours;
+  const { sunriseHour, sunsetHour, solarNoonHour, declRad, latRad } =
+    getBengaluruSolarWindow(dayOfYear);
 
-  const hourAngleRad = ((hoursDecimal - solarNoonIst) * 15 * Math.PI) / 180;
+  const hourAngleRad = ((hoursDecimal - solarNoonHour) * 15 * Math.PI) / 180;
   const sinElev =
     Math.sin(latRad) * Math.sin(declRad) +
     Math.cos(latRad) * Math.cos(declRad) * Math.cos(hourAngleRad);
@@ -136,8 +151,8 @@ export function getBengaluruSolarTimes(
   };
 
   return {
-    sunrise: fmt(sunriseH),
-    sunset: fmt(sunsetH),
+    sunrise: fmt(sunriseHour),
+    sunset: fmt(sunsetHour),
     elevationDeg: Math.round(elevationDeg * 10) / 10,
   };
 }

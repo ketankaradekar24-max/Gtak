@@ -7,20 +7,26 @@ import {
   MetroLineId,
   MetroStatus,
   RoadPoint,
+  WorldMode,
 } from './types';
 
 /**
  * Documented Geographical Datum & Coordinate Pipeline:
  * Source Coordinates: WGS84 (EPSG:4326)
  * Projected Coordinates: UTM Zone 43N (EPSG:32643)
- * Origin Datum: Central Bengaluru (12.9716° N, 77.5946° E — Cubbon / MG Rd)
- * World Scale: 1 world unit = 12.5 real meters
+ * Legacy Compact Origin: Central Bengaluru (12.9716° N, 77.5946° E, 1 unit = 12.5m)
+ * Phase 1 Real-Scale Origin (0,0): Vidhana Soudha (12.9797° N, 77.5907° E, 1 unit = 1m)
  * World Axis Convention: +X = East (UTM Easting), -Z = North (UTM Northing)
- * Map Data Attribution: OpenStreetMap contributors (ODbL), BMRCL & BBMP Civic Geography
+ * Map Data Attribution: OpenStreetMap contributors (ODbL), BMRCL, SWR & BBMP Civic Geography
  */
 export const ORIGIN_LAT = 12.9716;
 export const ORIGIN_LON = 77.5946;
 export const WORLD_SCALE_METERS_PER_UNIT = 12.5;
+
+export const VIDHANA_SOUDHA_ORIGIN_LAT = 12.9797;
+export const VIDHANA_SOUDHA_ORIGIN_LON = 77.5907;
+export const SECTOR_SIZE_METERS = 1000;
+export const WORLD_MODE_STORAGE_KEY = 'namma_city_world_mode_v1';
 
 // WGS84 Ellipsoid & UTM Zone 43N Constants (EPSG:32643)
 const WGS84_A = 6378137.0;
@@ -73,6 +79,117 @@ export function latLonToUtm43N(lat: number, lon: number): { easting: number; nor
 }
 
 const ORIGIN_UTM = latLonToUtm43N(ORIGIN_LAT, ORIGIN_LON);
+export const VIDHANA_SOUDHA_UTM = latLonToUtm43N(VIDHANA_SOUDHA_ORIGIN_LAT, VIDHANA_SOUDHA_ORIGIN_LON);
+
+export function resolveInitialWorldMode(): WorldMode {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const paramMode = params.get('worldMode') || params.get('mode');
+    if (paramMode === 'legacy' || paramMode === 'legacy_compact') return 'legacy_compact';
+    if (paramMode === 'geo' || paramMode === 'geo_1m') return 'geo_1m';
+    const stored = window.localStorage.getItem(WORLD_MODE_STORAGE_KEY);
+    if (stored === 'legacy_compact' || stored === 'geo_1m') return stored;
+  } catch {
+    // Non-browser environment (scripts/verifyWorldSystems)
+  }
+  return 'geo_1m';
+}
+
+export function persistWorldMode(mode: WorldMode): void {
+  try {
+    window.localStorage.setItem(WORLD_MODE_STORAGE_KEY, mode);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function utm43NToLatLon(easting: number, northing: number): { lat: number; lon: number } {
+  const e1 = (1 - Math.sqrt(1 - WGS84_E2)) / (1 + Math.sqrt(1 - WGS84_E2));
+  const x = easting - 500000;
+  const y = northing;
+  const M = y / UTM_K0;
+  const mu =
+    M /
+    (WGS84_A *
+      (1 -
+        WGS84_E2 / 4 -
+        (3 * WGS84_E2 * WGS84_E2) / 64 -
+        (5 * WGS84_E2 * WGS84_E2 * WGS84_E2) / 256));
+
+  const phi1 =
+    mu +
+    ((3 * e1) / 2 - (27 * Math.pow(e1, 3)) / 32) * Math.sin(2 * mu) +
+    ((21 * e1 * e1) / 16 - (55 * Math.pow(e1, 4)) / 32) * Math.sin(4 * mu) +
+    ((151 * Math.pow(e1, 3)) / 96) * Math.sin(6 * mu) +
+    ((1097 * Math.pow(e1, 4)) / 512) * Math.sin(8 * mu);
+
+  const sinP1 = Math.sin(phi1);
+  const cosP1 = Math.cos(phi1);
+  const tanP1 = Math.tan(phi1);
+
+  const N1 = WGS84_A / Math.sqrt(1 - WGS84_E2 * sinP1 * sinP1);
+  const R1 = (WGS84_A * (1 - WGS84_E2)) / Math.pow(1 - WGS84_E2 * sinP1 * sinP1, 1.5);
+  const T1 = tanP1 * tanP1;
+  const C1 = WGS84_EP2 * cosP1 * cosP1;
+  const D = x / (N1 * UTM_K0);
+
+  const latRad =
+    phi1 -
+    ((N1 * tanP1) / R1) *
+      ((D * D) / 2 -
+        ((5 + 3 * T1 + 10 * C1 - 4 * C1 * C1 - 9 * WGS84_EP2) * Math.pow(D, 4)) / 24 +
+        ((61 + 90 * T1 + 298 * C1 + 45 * T1 * T1 - 252 * WGS84_EP2 - 3 * C1 * C1) * Math.pow(D, 6)) /
+          720);
+
+  const lonRad =
+    UTM_LON0_RAD +
+    (D -
+      ((1 + 2 * T1 + C1) * Math.pow(D, 3)) / 6 +
+      ((5 - 2 * C1 + 28 * T1 - 3 * C1 * C1 + 8 * WGS84_EP2 + 24 * T1 * T1) * Math.pow(D, 5)) /
+        120) /
+      cosP1;
+
+  return {
+    lat: (latRad * 180) / Math.PI,
+    lon: (lonRad * 180) / Math.PI,
+  };
+}
+
+export function latLonToGeo1m(lat: number, lon: number): {
+  x: number;
+  z: number;
+  easting: number;
+  northing: number;
+} {
+  const utm = latLonToUtm43N(lat, lon);
+  return {
+    x: utm.easting - VIDHANA_SOUDHA_UTM.easting,
+    z: -(utm.northing - VIDHANA_SOUDHA_UTM.northing),
+    easting: utm.easting,
+    northing: utm.northing,
+  };
+}
+
+export function geo1mToUtm43N(xMeters: number, zMeters: number): { easting: number; northing: number } {
+  return {
+    easting: VIDHANA_SOUDHA_UTM.easting + xMeters,
+    northing: VIDHANA_SOUDHA_UTM.northing - zMeters,
+  };
+}
+
+export function geo1mToLatLon(xMeters: number, zMeters: number): { lat: number; lon: number } {
+  const utm = geo1mToUtm43N(xMeters, zMeters);
+  return utm43NToLatLon(utm.easting, utm.northing);
+}
+
+export function getSectorCoords(
+  xMeters: number,
+  zMeters: number
+): { sx: number; sz: number; id: string } {
+  const sx = Math.floor(xMeters / SECTOR_SIZE_METERS);
+  const sz = Math.floor(zMeters / SECTOR_SIZE_METERS);
+  return { sx, sz, id: `${sx}_${sz}` };
+}
 
 export function latLonToWorld(lat: number, lon: number): { x: number; z: number; easting: number; northing: number } {
   const utm = latLonToUtm43N(lat, lon);
@@ -814,42 +931,42 @@ export const BENGALURU_GEO_ROADS_RAW: GeoRoadDef[] = [
       [12.8152, 77.6911], // Bommasandra
     ],
   },
-  // 17. Namma Metro Pink Line (Under Construction: Bannerghatta/Kalena Agrahara -> MG Road -> Nagawara)
+  // 17. Namma Metro Pink Line (Partly Operational: Kalena Agrahara–Tavarekere operational; Nagawara UG under construction)
   {
     id: 'metro_pink',
-    name: 'Namma Metro Pink Line (Under Construction)',
+    name: 'Namma Metro Pink Line (Elevated Operational · UG Const.)',
     kind: 'metro',
     width: 6.4,
     elevated: true,
     metroLine: 'pink',
-    metroStatus: 'under_construction',
+    metroStatus: 'partly_operational',
     coords: [
-      [12.8959, 77.5994], // Kalena Agrahara / Bannerghatta
+      [12.8794, 77.5944], // Kalena Agrahara
       [12.9165, 77.6001], // Jayadeva
       [12.9756, 77.6066], // MG Road
       [12.9857, 77.6057], // Shivajinagar
       [12.9936, 77.5981], // Cantonment
-      [13.0445, 77.643],  // Nagawara
+      [13.0405, 77.6242], // Nagawara
     ],
   },
-  // 18. Namma Metro Blue Line (Under Construction: Silk Board -> KR Puram -> Hebbal -> KIA Airport)
+  // 18. Namma Metro Blue Line (Trials / Under Construction: Silk Board -> KR Puram -> Hebbal -> KIA Airport)
   {
     id: 'metro_blue',
-    name: 'Namma Metro Blue Line (Under Construction)',
+    name: 'Namma Metro Blue Line (Trials / Airport Corridor)',
     kind: 'metro',
     width: 6.4,
     elevated: true,
     metroLine: 'blue',
-    metroStatus: 'under_construction',
+    metroStatus: 'trials',
     coords: [
       [12.9177, 77.6233], // Silk Board
       [12.9279, 77.6762], // Bellandur
       [12.9591, 77.6974], // Marathahalli
       [13.0012, 77.6961], // KR Puram
-      [13.0445, 77.643],  // Nagawara
-      [13.0358, 77.597],  // Hebbal
-      [13.0764, 77.6061], // Jakkur
-      [13.1007, 77.5963], // Yelahanka
+      [13.0405, 77.6242], // Nagawara
+      [13.0398, 77.5912], // Hebbal
+      [13.0785, 77.5972], // Jakkur Cross
+      [13.1032, 77.6002], // Yelahanka
       [13.1986, 77.7066], // KIA Airport
     ],
   },

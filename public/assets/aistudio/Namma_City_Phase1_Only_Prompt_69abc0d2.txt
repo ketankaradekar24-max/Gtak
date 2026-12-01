@@ -1,0 +1,645 @@
+# NAMMA CITY – GTA BENGALURU
+
+# MASTER GEOGRAPHICAL WORLD & COMPLETE CONNECTIVITY SPECIFICATION
+
+## 1. PROJECT OBJECTIVE
+
+Transform the existing Namma City Three.js game into a large, geographically accurate Bengaluru open-world environment.
+
+The final world must contain:
+
+- A geographically structured Bengaluru district.
+- Connected roads and highways.
+- Complete Namma Metro network.
+- Real neighbourhoods and commercial districts.
+- Lakes, parks, railway infrastructure and landmarks.
+- Connected urban and suburban areas.
+- A playable third-person open world.
+
+This is an expansion of the existing game, NOT a replacement project.
+
+## 2. STRICT DEVELOPMENT RULES
+
+1. Use verified geographical data only.
+2. Use OpenStreetMap feature IDs and official BMRCL information.
+3. Use EPSG:32643 (UTM Zone 43N).
+4. One Three.js world unit equals one metre.
+5. Preserve the existing protagonist, character, camera, controls and gameplay.
+6. Never replace the existing game with a separate demonstration.
+7. Keep the original environment available through a fallback flag.
+8. Maintain a registry of BUILT, PLANNED, UNVERIFIED and EXCLUDED objects.
+9. Do not fabricate missing geographical information.
+10. Test every implemented system in the actual game, including on a phone-class browser.
+
+# PHASE 1 — GEOGRAPHICAL BENGALURU WORLD
+
+## 1. Bengaluru geographical coverage
+
+Use the supplied Bengaluru district map as the geographical reference.
+
+Reconstruct the district using verified geodata.
+
+Include the following five initial geographical zones.
+
+### NORTH
+
+- Yelahanka
+- Hebbal
+- Nagawara
+- Jakkur
+- Kogilu
+- Thanisandra
+- Kempapura
+- Veerannapalya
+- HBR Layout
+- Kalyan Nagar
+- HRBR Layout
+- Horamavu
+- Airport corridor
+- Bagalur
+- Doddajala
+
+### CENTRAL
+
+- Majestic
+- KR Market
+- Chickpete
+- Shivajinagar
+- Cubbon Park
+- MG Road
+- Vidhana Soudha
+- High Court
+- Richmond Town
+- Frazer Town
+- Cantonment
+- Chinnaswamy Stadium
+- Rajajinagar
+- Malleshwaram
+- Basavanagudi
+- Gandhinagar
+- Chamarajpet
+- Seshadripuram
+- Sadashivanagar
+- Vasanth Nagar
+- Ulsoor
+- Halasuru
+- Lalbagh surroundings
+
+### EAST
+
+- Indiranagar
+- Domlur
+- CV Raman Nagar
+- Old Airport Road
+- Marathahalli
+- Bellandur
+- Sarjapur Road
+- Varthur
+- Whitefield
+- Kadugodi
+- ITPL
+- Hopefarm
+- KR Puram
+- Mahadevapura
+- Hoodi
+- Brookefield
+- Budigere
+- Hoskote Road
+- Ramagondanahalli
+
+### SOUTH
+
+- Koramangala
+- HSR Layout
+- BTM Layout
+- JP Nagar
+- Jayanagar
+- Banashankari
+- Bannerghatta Road
+- Bommanahalli
+- Begur
+- Hongasandra
+- Electronic City
+- Konappana Agrahara
+- Hosur Road
+- Bommasandra
+- Anekal
+- Sarjapur Road
+- Hebbagodi
+- Huskur
+
+### WEST
+
+- Vijayanagar
+- Nagarbhavi
+- Kengeri
+- Magadi Road
+- Rajarajeshwari Nagar
+- Mysuru Road
+- Basaveshwaranagar
+- Kamakshipalya
+- Hosahalli
+- Chandra Layout
+- Kumbalgodu
+- Ramohalli
+- Kanakapura Road
+
+Every neighbourhood must be assigned to a verified geographical location or marked UNVERIFIED.
+
+## 2. Geodata pipeline
+
+Create a reproducible data pipeline that generates versioned geographical data.
+
+Required datasets:
+
+- Bengaluru Urban district boundary.
+- National highways NH 44, NH 48, NH 75, NH 275, NH 648 and NH 948.
+- Outer Ring Road.
+- Hosur Road.
+- Mysore Road.
+- Tumkur Road.
+- Bellary Road.
+- Old Madras Road.
+- Magadi Road.
+- Kanakapura Road.
+- Sarjapur Road.
+- Bannerghatta Road.
+- Old Airport Road.
+- Airport access road.
+- Lakes and water bodies.
+- Rivers and drainage channels.
+- Parks and forests.
+- Railway corridors and railway stations.
+- Metro stations and alignments.
+
+Save the data under /data with source IDs, timestamps, licence information and verification status.
+
+## 3. World coordinate architecture
+
+- EPSG:32643.
+- One world unit = one metre.
+- Origin at verified Vidhana Soudha coordinates.
+- Double-precision geographical storage.
+- Camera-relative rendering.
+- Floating-origin support.
+- 1 km world sectors.
+- Sector IDs: floor(x/1000), floor(z/1000).
+
+Never distort the actual geographical proportions.
+
+## 4. Geographical map interface
+
+Create a top-down map accessible using the M key.
+
+It must show:
+
+- District boundary.
+- Five geographical zones.
+- Neighbourhood labels.
+- Highways and arterial roads.
+- Lakes and water bodies.
+- Railway lines.
+- Metro routes.
+- Planned metro routes.
+- Scale bar.
+- Player position.
+- Zoom and rotation controls.
+
+The map must represent the actual game-world data, not an independently drawn decorative map.
+
+# FUTURE IMPLEMENTATION — COMPLETE BENGALURU CONNECTIVITY NETWORK
+
+IMPORTANT: This is a detailed requirement specification for the later road and metro phases. Do not implement it during Phase 1.
+
+# PHASE 2 — COMPLETE ROAD CONNECTIVITY
+
+## 1. Road hierarchy
+
+Build the real Bengaluru road network using verified OSM geometry.
+
+Implement:
+
+- National highways.
+- State highways.
+- Expressway corridors.
+- Major arterial roads.
+- Secondary roads.
+- Tertiary roads.
+- Residential streets.
+- Service roads.
+- Flyovers.
+- Underpasses.
+- Junctions.
+- Roundabouts.
+- Elevated road sections.
+
+Use actual lane counts and road attributes wherever verified data exists.
+
+## 2. Required geographical road connections
+
+### North ↔ Central
+
+Hebbal → Mekhri Circle → Bellary Road → Central Bengaluru.
+
+### Central ↔ East
+
+MG Road → Indiranagar → Old Airport Road → Marathahalli → Whitefield.
+
+### Central ↔ South
+
+Richmond Road → Koramangala → HSR Layout → Hosur Road → Electronic City.
+
+Also connect Jayanagar, BTM Layout and Bannerghatta Road.
+
+### Central ↔ West
+
+Majestic → Magadi Road → Vijayanagar → Mysore Road → Kengeri.
+
+### East ↔ South
+
+KR Puram → Marathahalli → Bellandur → HSR Layout → Electronic City.
+
+### North ↔ East
+
+Hebbal → Nagawara → KR Puram → Whitefield.
+
+### West ↔ South
+
+Vijayanagar → Nagarbhavi → Kengeri and the verified Kanakapura Road connections.
+
+These are geographical corridors, not fabricated straight-line roads. Derive exact geometry from verified road data.
+
+## 3. Road graph validation
+
+Every road must connect to the correct neighbouring roads.
+
+Implement:
+
+- Road-node graph.
+- Intersection detection.
+- Junction connectivity.
+- Road direction.
+- Lane information.
+- Left-hand traffic.
+- Vehicle navigation paths.
+
+Run graph traversal and connected-component tests.
+
+No random road grids, isolated road pieces or floating flyovers.
+
+# PHASE 3 — COMPLETE NAMMA METRO NETWORK
+
+Use the supplied Namma Metro 2025 map as the primary schematic reference for station order and interchange relationships.
+
+Use official BMRCL information for actual station names, coordinates and operating status.
+
+## 1. PURPLE LINE
+
+Whitefield (Kadugodi)
+→ Hopefarm Channasandra
+→ Kadugodi Tree Park
+→ Pattandur Agrahara
+→ Sri Sathya Sai Hospital
+→ Nallurhalli
+→ Kundalahalli
+→ Seetharamapalya
+→ Hoodi
+→ Garudacharpalya
+→ Singayyanapalya
+→ KR Pura
+→ Benniganahalli
+→ Baiyappanahalli
+→ Swami Vivekananda Road
+→ Indiranagar
+→ Halasuru
+→ Trinity
+→ Mahatma Gandhi Road
+→ Cubbon Park
+→ Vidhana Soudha
+→ Sir M. Visveshwaraya
+→ Majestic
+→ City Railway Station
+→ Magadi Road
+→ Hosahalli
+→ Vijayanagar
+→ Attiguppe
+→ Deepanjali Nagar
+→ Mysuru Road
+→ Nayandanahalli
+→ Rajarajeshwari Nagar
+→ Jnanabharathi
+→ Pattanagere
+→ Kengeri Bus Terminal
+→ Kengeri
+→ Challaghatta.
+
+## 2. GREEN LINE
+
+Madavara
+→ Chikkabidarakallu
+→ Manjunath Nagar
+→ Nagasandra
+→ Dasarahalli
+→ Jalahalli
+→ Peenya Industry
+→ Peenya
+→ Goraguntepalya
+→ Yeshwanthpur
+→ Sandal Soap Factory
+→ Mahalakshmi
+→ Rajajinagar
+→ Kuvempu Road
+→ Srirampura
+→ Mantri Square Sampige Road
+→ Majestic
+→ Chickpete
+→ Krishna Rajendra Market
+→ National College
+→ Lalbagh
+→ South End Circle
+→ Jayanagar
+→ Rashtreeya Vidyalaya Road
+→ Banashankari
+→ Jaya Prakash Nagar
+→ Yelachenahalli
+→ Konanakunte Cross
+→ Doddakallasandra
+→ Vajarahalli
+→ Thalaghattapura
+→ Silk Institute.
+
+## 3. YELLOW LINE
+
+Rashtreeya Vidyalaya Road
+→ Ragigudda
+→ Jayadeva Hospital
+→ BTM Layout
+→ Central Silk Board
+→ Bommanahalli
+→ Hongasandra
+→ Kudlu Gate
+→ Singasandra
+→ Hosa Road
+→ Beratena Agrahara
+→ Electronic City
+→ Konappana Agrahara
+→ Huskur Road
+→ Hebbagodi
+→ Bommasandra.
+
+## 4. PINK LINE — STATUS UNRESOLVED
+
+Kalena Agrahara
+→ Hulimavu
+→ IIM Bangalore
+→ JP Nagar 4th Phase
+→ Jayadeva Hospital
+→ Suddaguntepalya
+→ Tavarekere
+→ Dairy Circle
+→ Lakkasandra
+→ Langford Town
+→ National Military School
+→ Mahatma Gandhi Road
+→ Shivajinagar
+→ Cantonment
+→ Pottery Town
+→ Tannery Road
+→ Venkateshpura
+→ Kadugundanahalli
+→ Nagawara.
+
+Do not activate passenger service until official BMRCL verification.
+
+Resolve the Tavarekere/Suddaguntepalya and other naming conflicts using official sources. Maintain an audit record of differences.
+
+## 5. BLUE LINE — PLANNED ONLY
+
+Airport City
+→ Kempegowda International Airport
+→ Doddajala
+→ Bettahalasuru
+→ Bagalur Cross
+→ Yelahanka
+→ Jakkur Cross
+→ Kodigehalli
+→ Hebbal
+→ Kempapura
+→ Veerannapalya
+→ Nagawara
+→ HBR Layout
+→ Kalyan Nagar
+→ HRBR Layout
+→ Horamavu
+→ Kasturinagar
+→ KR Pura
+→ Mahadevapura
+→ DRDO Sports Complex
+→ Doddanekundi
+→ ISRO
+→ Marathahalli
+→ Kadubeesanahalli
+→ Devarabeesanahalli
+→ Bellandur
+→ Iblur
+→ HSR Layout
+→ Agara Lake
+→ Central Silk Board.
+
+STRICT BLUE LINE RULES:
+
+- Planned infrastructure only.
+- Distinct dashed or planned route appearance.
+- Planned station markers.
+- No active trains.
+- No passenger service.
+- No operational animations.
+- Never activate the Blue Line.
+
+## 6. Seven interchange stations
+
+Build physically connected interchange stations:
+
+1. Majestic — Purple + Green.
+2. Mahatma Gandhi Road — Purple + Pink.
+3. KR Pura — Purple + Blue.
+4. Nagawara — Pink + Blue.
+5. Rashtreeya Vidyalaya Road — Green + Yellow.
+6. Jayadeva Hospital — Pink + Yellow.
+7. Central Silk Board — Yellow + Blue.
+
+Each interchange must contain the appropriate connected platforms and transfer infrastructure.
+
+## 7. Metro station architecture
+
+Build realistic station infrastructure according to verified station type:
+
+- Elevated stations.
+- Underground stations.
+- At-grade stations.
+- Platforms.
+- Ticket counters.
+- Automatic fare gates.
+- Escalators.
+- Elevators.
+- Passenger walkways.
+- Station entrances.
+- Signboards.
+- Platform screens.
+- Metro tracks.
+- Train doors.
+- Station lighting.
+
+Do not assume all stations have identical layouts.
+
+## 8. Train connectivity
+
+Each active metro train must:
+
+- Follow its own line.
+- Travel along connected track geometry.
+- Stop at the correct stations.
+- Observe station dwell time.
+- Avoid crossing onto unrelated routes.
+- Support correct interchange layouts.
+
+No trains on the planned-only Blue Line.
+
+## 9. Metro network validation
+
+Use a graph-based validation system.
+
+Test:
+
+- Consecutive station connectivity.
+- Track continuity.
+- Station-to-platform connectivity.
+- Interchange connectivity.
+- Train route continuity.
+- Correct station sequence.
+- Planned versus operational status.
+- Disconnected network components.
+
+A visually connected metro map is not sufficient. The actual 3D tracks must be connected.
+
+# PHASE 4 — LANDMARKS
+
+Place verified landmarks at their real geographical positions.
+
+Required:
+
+- Vidhana Soudha.
+- Church Street.
+- Lulu Mall.
+- Orion Mall.
+- Lalbagh Botanical Garden.
+- ISKCON Temple.
+- Kingfisher Towers.
+- M. Chinnaswamy Stadium.
+- Bangalore Palace.
+- Tipu Sultan's Summer Palace.
+- Bull Temple.
+- Dodda Ganapathi Temple.
+- Ulsoor Someshwara Temple.
+- IISc.
+- IIM Bangalore.
+- RV College of Engineering.
+- BMS College of Engineering.
+- MS Ramaiah Institute of Technology.
+- PES University.
+- NIMHANS.
+- Bangalore University.
+- NLSIU.
+- Bishop Cotton Boys' School.
+- National Public School.
+- UB City.
+- Phoenix Marketcity.
+- Forum Mall.
+
+Every landmark needs a source ID, geographical zone, verified coordinate and verification status.
+
+# PHASE 5 — CITY ENVIRONMENT
+
+Create geographically appropriate city environments.
+
+Include:
+
+- Residential neighbourhoods.
+- Apartment complexes.
+- Commercial districts.
+- IT parks.
+- Industrial zones.
+- Shopping streets.
+- Parks.
+- Lakes.
+- Pedestrian areas.
+- High-rise buildings.
+
+Use OSM building footprints and height information where available.
+
+Use different architectural families for different neighbourhoods.
+
+Do not duplicate one building model across the entire city.
+
+# PHASE 6 — GAMEPLAY AND WORLD SYSTEMS
+
+Preserve and extend the existing gameplay.
+
+Implement:
+
+- Third-person exploration.
+- Left-hand road traffic.
+- Pedestrian movement.
+- Active metro trains on verified operational lines.
+- Enterable selected landmarks.
+- Day/night cycle.
+- Lighting and shadows.
+- Collision systems.
+- LOD.
+- Geographical sector streaming.
+- Mobile performance optimisation.
+
+Use instancing, merged geometry, compressed textures and efficient rendering.
+
+# CONNECTIVITY ACCEPTANCE TESTS
+
+Before declaring the connectivity phases complete:
+
+1. Every consecutive metro station has connected track geometry.
+2. Every interchange has connected transfer paths.
+3. Every road junction connects to its intended road segments.
+4. Every required geographical zone is connected to the road graph.
+5. No disconnected tracks or floating stations.
+6. No isolated roads.
+7. Active trains remain on their assigned lines.
+8. Blue Line remains inactive.
+9. Road vehicles follow left-hand traffic.
+10. The top-down map matches the actual 3D world.
+
+Provide automated connected-component and graph traversal reports.
+
+# PHASE GATING — STRICT
+
+CURRENT AUTHORISATION:
+
+PHASE 1 — Geographical world and map only.
+
+Do not start Phase 2, Phase 3, Phase 4, Phase 5 or Phase 6 until I explicitly approve the previous completed phase.
+
+# REQUIRED REPORT FOR EVERY PHASE
+
+1. Files created and modified.
+2. Phone-size screenshots.
+3. Verification table.
+4. Performance table.
+5. Completeness table.
+6. UNVERIFIED list.
+7. NOT DONE list.
+8. Actual test results.
+9. Questions — maximum three.
+
+Never claim success based on generated geometry, code written or a decorative preview alone.
+
+The feature must work in the existing live game.
+
+BEGIN WITH PHASE 1 — GEOGRAPHICAL BENGALURU WORLD. Complete Phase 1 only, then STOP and wait for my approval.

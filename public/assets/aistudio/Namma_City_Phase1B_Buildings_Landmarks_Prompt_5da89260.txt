@@ -1,0 +1,187 @@
+NAMMA CITY – BENGALURU
+PHASE 1B: PLAYABLE 3D CITY ENVIRONMENT, BUILDINGS & LANDMARKS
+IMPLEMENTATION ORDER FOR THE EXISTING THREE.JS GAME
+
+ROLE
+Act as a senior open-world game-world engineer, Three.js/WebGL performance engineer, GIS/geospatial pipeline engineer, procedural environment artist, and technical artist.
+
+PROJECT CONTEXT
+The existing Namma City project now has a Bengaluru Geographical Atlas showing 88 neighbourhoods across five zones, a sector/grid representation, map layers, neighbourhood labels, and a playable scene. However, the actual gameplay view still shows a mostly empty flat ground with the player vehicle and almost no surrounding buildings. A map/atlas is NOT a completed 3D city.
+
+OBJECTIVE
+Extend the EXISTING game so the player can drive through a visually convincing, dense, geographically organised Bengaluru environment. Build a complete city-building system covering all 88 existing neighbourhood entries, plus recognisable landmark locations. Aim for the visual richness, environmental density, material quality, lighting, road-side detail and sense of scale associated with modern premium open-world games such as GTA V / GTA VI.
+
+IMPORTANT: Use those games only as a high-level visual-quality benchmark. Do NOT decompile, extract, copy, rip, recreate from proprietary game files, or redistribute Rockstar models, textures, maps, code, missions, logos, or other copyrighted assets. Create original assets and systems. Do not claim to have reverse-engineered GTA source code. Use legitimate public geographic data, public imagery/reference material where licensed, official landmark information, and original procedural/manual modelling.
+
+AUTHORISATION
+This task authorises the city-environment/building work described below as an extension of the current Phase 1 geographical world.
+Do not restart Phase 0.
+Do not repeat the completed atlas work unless a specific defect blocks implementation.
+Do not start Phase 2 road-network expansion, Phase 3 metro implementation, or later gameplay phases. Preserve existing road/metro/map systems and use their current data as placement references.
+Do not replace the project, create a separate demo, or remove the existing player, vehicle, camera, controls, HUD, map, world origin, sector system, or fallback scene.
+
+FIRST: INSPECT THE REAL CODEBASE
+1. Inspect package.json, src/App.tsx, src/game/, src/components/, scripts/, existing world/engine/geo files, and the current asset pipeline.
+2. Identify the actual renderer, coordinate transforms, world origin, sector size, scene lifecycle, camera, lighting, collision, asset loading, and current fallback mechanism.
+3. Trace why the live gameplay scene is rendering a flat empty ground despite the atlas showing 88 neighbourhoods.
+4. Identify whether building data is absent, not generated, not loaded, not attached to the scene, outside the camera/world coordinates, hidden by visibility/LOD, or failing due to runtime errors.
+5. Write a short root-cause note before changing code. Do not guess.
+6. Preserve the existing world coordinate convention. If the project uses EPSG:32643 and one world unit per metre, retain it consistently. Do not introduce a second conflicting coordinate transform.
+
+GEOGRAPHICAL DATA AND RESEARCH
+Use verifiable sources and keep provenance for every imported dataset or landmark.
+Preferred sources:
+- OpenStreetMap building footprints, building types, roads, amenities and land-use data, subject to ODbL attribution/share-alike obligations.
+- OpenStreetMap 3D tags where available: height, building:levels, building:part, roof:shape, roof:height, building:material, building:colour and related tags.
+- Official Bengaluru Urban / Karnataka government tourism and heritage pages for landmark identity and descriptions.
+- Official institution, venue, campus, mall, stadium or organisation websites for their own buildings and public facts.
+- Publicly licensed aerial/satellite imagery and street-level references only where the licence and usage permit.
+- Wikipedia/Wikimedia Commons may be used for research and reference discovery; verify important facts against official sources and check each image/model licence before use.
+- Do not scrape restricted services, bypass access controls, or treat Google Maps/Google Earth imagery as freely reusable game textures.
+- Do not invent exact building coordinates, heights, floor counts, or architectural details. Mark unknown fields as ESTIMATED or UNVERIFIED.
+
+For every data source, record source name, URL, retrieval date, licence/attribution, source feature ID if available, coordinate reference system, and verification status. Keep attribution in the project documentation/UI where required.
+
+SCOPE A — BUILDING COVERAGE FOR ALL 88 NEIGHBOURHOODS
+Use the exact existing 88-neighbourhood registry and its five zones: North, Central, East, South and West. Do not silently drop, rename, duplicate or substitute neighbourhoods.
+
+For EACH of the 88 neighbourhoods:
+1. Ensure the area has actual 3D building geometry visible in the playable world, not only a label or map marker.
+2. Use real OSM building footprints wherever coverage exists.
+3. Extrude footprints into buildings using verified height/level attributes when available.
+4. Where height is missing, use a clearly marked procedural estimate based on building type and neighbourhood context. Never present estimated height as verified.
+5. Populate the neighbourhood with a plausible mix of building families based on researched local character:
+   - independent houses and older low-rise homes
+   - apartment blocks and residential towers
+   - commercial streets and mixed-use buildings
+   - offices and IT campuses
+   - industrial/warehouse buildings
+   - markets and traditional shopfronts
+   - educational/institutional buildings
+   - religious and civic buildings
+   - malls and large commercial complexes
+6. Use different density, height distributions, setbacks, roof forms, façade palettes, street widths and vegetation by neighbourhood. Do not repeat one generic box model across all of Bengaluru.
+7. Do not fabricate a neighbourhood-specific architectural claim without evidence. Where local references are insufficient, use a neutral, clearly procedural local-urban building family and mark it ESTIMATED.
+8. Add street-level continuity: boundary walls, compound gates, sidewalks, streetlights, trees, signs, bus stops, utility poles and other appropriate street furniture where data and performance permit.
+9. Buildings must be aligned to actual footprints and ground elevation. No floating buildings, roads passing through building volumes, severe overlaps, or buildings placed outside their neighbourhood/sector.
+
+Create a coverage manifest with one row per neighbourhood:
+neighbourhood | zone | source coverage | building footprints loaded | 3D buildings rendered | landmark count | estimated attributes | status | known gaps.
+A neighbourhood is NOT complete merely because it has a marker or a few decorative boxes.
+
+SCOPE B — FAMOUS AND RECOGNISABLE BENGALURU PLACES
+Research and build a prioritised landmark set with recognisable silhouettes and site layouts. Start with the landmarks already listed in the project specification, including:
+- Vidhana Soudha and Vikasa Soudha
+- Karnataka High Court / Attara Kacheri
+- Bengaluru Palace
+- Tipu Sultan's Summer Palace and fort surroundings
+- Cubbon Park and Seshadri Iyer Memorial Hall
+- Lalbagh Botanical Garden and Glass House
+- M. Chinnaswamy Stadium
+- ISKCON Temple
+- Bull Temple and Dodda Ganapathi Temple
+- Ulsoor Someshwara Temple
+- Bangalore University and IISc campus areas
+- IIM Bangalore
+- RV College of Engineering, BMS College of Engineering, MSRIT and PES University
+- UB City
+- Orion Mall
+- Phoenix Marketcity
+- Lulu Mall
+- KR Market
+- Majestic / Kempegowda Bus Station and City Railway Station surroundings
+- Church Street / MG Road commercial streets
+- KR Puram bridge area
+- major IT park clusters in Whitefield, ORR, Marathahalli and Electronic City
+
+For each landmark:
+1. Verify name, location, footprint/site boundary and distinguishing visible features using reliable sources.
+2. Build a custom original landmark model or a carefully composed set of original modular parts. Generic boxes are not acceptable for priority landmarks.
+3. Match the broad silhouette, massing, roofline, façade rhythm, colour/material character and surrounding grounds using references. Do not claim photogrammetric or exact reconstruction unless the data genuinely supports it.
+4. Add the surrounding roads, boundary, trees, parking/plaza and neighbouring blocks needed for the landmark to read correctly in context.
+5. Store source links, coordinates, confidence, modelling method and licence notes.
+6. If a landmark cannot be verified or modelled accurately yet, mark it NOT DONE / UNVERIFIED rather than pretending it is complete.
+
+SCOPE C — VISUAL QUALITY
+Target a premium open-world presentation, while respecting the current WebGL/Three.js project and laptop/phone performance:
+- believable city skyline and layered depth in every direction
+- varied building silhouettes and heights
+- non-flat façades with floor bands, windows, balconies, ledges, roof equipment and entrances
+- physically plausible materials, restrained roughness/metalness and baked or efficient lighting
+- varied roof shapes and rooftop structures
+- realistic road-edge transitions, sidewalks, curbs and street furniture
+- dense but readable vegetation, parks and lake edges
+- distance fog/atmospheric perspective that does not hide nearby geometry
+- coherent day/night lighting if an existing time-of-day system is already present
+- no giant empty beige/green plane as the dominant visible world
+- no obvious repeated building clones or random colourful placeholder blocks in the final quality pass
+
+Use original modular assets and procedural variation: façade modules, window layouts, balconies, roof profiles, shopfronts, compound walls, apartment types, office towers and local landmark kits. Use deterministic seeds so the same sector produces stable results.
+
+SCOPE D — STREAMING, PERFORMANCE AND LOD
+The city is large. Do not load every high-detail mesh at once.
+1. Integrate buildings with the existing 1 km sector system.
+2. Load/unload or activate sector geometry around the player with safe preload margins.
+3. Use LOD tiers: near = detailed geometry; mid = simplified geometry/materials; far = instanced skyline silhouettes or impostors.
+4. Use InstancedMesh for repeated windows, trees, streetlights and repeated building modules where appropriate.
+5. Merge static geometry carefully by material/sector; avoid excessive draw calls.
+6. Use compressed textures and sensible texture atlases; avoid huge uncompressed assets.
+7. Avoid per-frame creation of geometries/materials and avoid memory leaks.
+8. Dispose of sector resources correctly when unloaded.
+9. Maintain collision only where needed; use simplified building colliders.
+10. Measure FPS, frame time, draw calls, triangle count, memory/heap where available, and sector load time.
+11. Test at desktop and phone-class viewport/device settings. Do not claim mobile performance without a real test or a clearly labelled emulation result.
+
+SCOPE E — INTEGRATION AND VALIDATION
+- Integrate the building layer into the actual existing playable scene, not just the atlas/map UI.
+- Keep the minimap and geographical atlas consistent with the rendered city.
+- Ensure the player car can drive on the existing ground/road system and cannot pass through solid buildings.
+- Ensure buildings are visible from the player camera at normal gameplay distance.
+- Ensure the initial spawn point is inside a populated area, not on an empty plane.
+- Ensure neighbourhood transitions lead to visibly different but coherent city environments.
+- Preserve the legacy/fallback world behind an explicit feature flag until the new city is verified.
+- Add a debug overlay or diagnostic command showing current sector, loaded building count, visible landmark count, active LOD and data source status.
+
+IMPLEMENTATION ORDER
+Step 1 — Root-cause diagnosis of the empty live scene.
+Step 2 — Confirm the exact 88-neighbourhood registry and data coverage.
+Step 3 — Build/repair the reproducible building-data pipeline.
+Step 4 — Render a small end-to-end vertical slice in the EXISTING game: one representative Central Bengaluru sector with real footprint-based buildings, street detail and at least one recognisable landmark.
+Step 5 — Verify camera visibility, world coordinates, collisions, sector loading and performance.
+Step 6 — After the vertical slice works, extend the same pipeline systematically to all 88 neighbourhoods.
+Step 7 — Add priority custom landmarks and validate their context.
+Step 8 — Run automated coverage and runtime tests; fix failures before reporting completion.
+
+Do not generate 88 empty placeholder neighbourhoods just to claim coverage. Build the working vertical slice first, then scale the proven pipeline to all 88.
+
+STRICT ENGINEERING RULES
+- Modify the real existing source files; do not only describe changes.
+- Do not overwrite unrelated working systems.
+- Do not regenerate files unnecessarily.
+- Do not remove the existing protagonist, car, camera, controls, HUD, map or atlas.
+- Do not create a disconnected showcase scene and call it integration.
+- Keep changes modular and document each modified file.
+- Run the actual build, type checks and available tests after implementation.
+- Run the live game and inspect the actual gameplay view.
+- If an operation fails or times out, recover from the last verified checkpoint. Do not claim that a task completed merely because a tool action was attempted.
+- If the environment is busy, do not launch parallel browser/shell tasks. Wait for the active operation or recover it safely.
+- Do not start Phase 2 or Phase 3.
+
+REQUIRED FINAL REPORT
+1. Root cause of the previously empty gameplay scene.
+2. Files created and modified, with purpose.
+3. Data sources, URLs, dates and licence/attribution notes.
+4. 88-neighbourhood coverage table and exact counts.
+5. Landmark coverage table: BUILT / PARTIAL / UNVERIFIED / NOT DONE.
+6. Screenshots of the actual playable game at street level and from an elevated view. Include at least one screenshot in the Central vertical slice and representative views from North, East, South and West.
+7. Build/type-check/test results.
+8. Runtime verification: buildings visible, correct placement, no floating geometry, no major road/building intersections, collision behaviour.
+9. Performance table: FPS, frame time, draw calls, triangles, memory/heap where available, sector load time, test device/viewport.
+10. Known gaps and NOT DONE list.
+11. Explicitly state whether the work is genuinely integrated into the existing game or only partially integrated.
+12. Stop and wait for my approval.
+
+SUCCESS CRITERIA
+The player must be able to start the existing game, drive through a visibly populated Bengaluru environment, recognise different neighbourhood building character, and encounter recognisable original models of major landmarks. The geographical atlas alone is not success. A map with lines and labels over an empty playable world is a failure.
+
+BEGIN NOW WITH STEP 1: inspect the current code and diagnose why the live gameplay scene is empty. Then implement the Central Bengaluru vertical slice. Do not jump directly to fake full-city coverage. Do not start Phase 2 or Phase 3. Stop for approval after the Phase 1B report.

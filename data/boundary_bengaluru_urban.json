@@ -1,0 +1,194 @@
+{
+  "schemaVersion": "1.0.0-phase1",
+  "generatedAt": "2026-11-23T09:45:00Z",
+  "crs": "EPSG:32643",
+  "licence": "OpenStreetMap contributors (ODbL)",
+  "sourceId": "osm:relation/2020589",
+  "bbmpSourceId": "osm:relation/7902476",
+  "verificationStatus": "UNVERIFIED",
+  "verificationNote": "OSM Relation ID 2020589 (Bengaluru Urban) and 7902476 (BBMP) verified; exact boundary node ring unavailable offline so coarse regional envelope polygon is stored and flagged UNVERIFIED.",
+  "extentLatLon": {
+    "minLat": 12.7111,
+    "maxLat": 13.199,
+    "minLon": 77.405,
+    "maxLon": 77.805
+  },
+  "polygon": [
+    {
+      "lat": 13.199,
+      "lon": 77.585,
+      "utmEasting": 780181.619,
+      "utmNorthing": 1460586.443,
+      "worldX": -866.931,
+      "worldZ": -24267.763,
+      "sectorX": -1,
+      "sectorZ": -25,
+      "sectorId": "-1_-25"
+    },
+    {
+      "lat": 13.199,
+      "lon": 77.71,
+      "utmEasting": 793738.959,
+      "utmNorthing": 1460729.587,
+      "worldX": 12690.409,
+      "worldZ": -24410.907,
+      "sectorX": 12,
+      "sectorZ": -25,
+      "sectorId": "12_-25"
+    },
+    {
+      "lat": 13.133,
+      "lon": 77.755,
+      "utmEasting": 798699.991,
+      "utmNorthing": 1453476.375,
+      "worldX": 17651.441,
+      "worldZ": -17157.695,
+      "sectorX": 17,
+      "sectorZ": -18,
+      "sectorId": "17_-18"
+    },
+    {
+      "lat": 13.063,
+      "lon": 77.785,
+      "utmEasting": 802040.354,
+      "utmNorthing": 1445762.795,
+      "worldX": 20991.804,
+      "worldZ": -9444.115,
+      "sectorX": 20,
+      "sectorZ": -10,
+      "sectorId": "20_-10"
+    },
+    {
+      "lat": 12.985,
+      "lon": 77.792,
+      "utmEasting": 802894.968,
+      "utmNorthing": 1437136.146,
+      "worldX": 21846.418,
+      "worldZ": -817.466,
+      "sectorX": 21,
+      "sectorZ": -1,
+      "sectorId": "21_-1"
+    },
+    {
+      "lat": 12.94,
+      "lon": 77.798,
+      "utmEasting": 803600.972,
+      "utmNorthing": 1432161.548,
+      "worldX": 22552.422,
+      "worldZ": 4157.132,
+      "sectorX": 22,
+      "sectorZ": 4,
+      "sectorId": "22_4"
+    },
+    {
+      "lat": 12.854,
+      "lon": 77.805,
+      "utmEasting": 804465.183,
+      "utmNorthing": 1422649.197,
+      "worldX": 23416.634,
+      "worldZ": 13669.483,
+      "sectorX": 23,
+      "sectorZ": 13,
+      "sectorId": "23_13"
+    },
+    {
+      "lat": 12.781,
+      "lon": 77.771,
+      "utmEasting": 800858.843,
+      "utmNorthing": 1414527.928,
+      "worldX": 19810.293,
+      "worldZ": 21790.752,
+      "sectorX": 19,
+      "sectorZ": 21,
+      "sectorId": "19_21"
+    },
+    {
+      "lat": 12.711,
+      "lon": 77.696,
+      "utmEasting": 792790.751,
+      "utmNorthing": 1406693.178,
+      "worldX": 11742.202,
+      "worldZ": 29625.502,
+      "sectorX": 11,
+      "sectorZ": 29,
+      "sectorId": "11_29"
+    },
+    {
+      "lat": 12.745,
+      "lon": 77.585,
+      "utmEasting": 780690.904,
+      "utmNorthing": 1410334.108,
+      "worldX": -357.646,
+      "worldZ": 25984.572,
+      "sectorX": -1,
+      "sectorZ": 25,
+      "sectorId": "-1_25"
+    },
+    {
+      "lat": 12.81,
+      "lon": 77.49,
+      "utmEasting": 770300.169,
+      "utmNorthing": 1417427.347,
+      "worldX": -10748.381,
+      "worldZ": 18891.333,
+      "sectorX": -11,
+      "sectorZ": 18,
+      "sectorId": "-11_18"
+    },
+    {
+      "lat": 12.879,
+      "lon": 77.435,
+      "utmEasting": 764254.189,
+      "utmNorthing": 1425007.001,
+      "worldX": -16794.361,
+      "worldZ": 11311.679,
+      "sectorX": -17,
+      "sectorZ": 11,
+      "sectorId": "-17_11"
+    },
+    {
+      "lat": 12.907,
+      "lon": 77.405,
+      "utmEasting": 760967.704,
+      "utmNorthing": 1428075.179,
+      "worldX": -20080.846,
+      "worldZ": 8243.501,
+      "sectorX": -21,
+      "sectorZ": 8,
+      "sectorId": "-21_8"
+    },
+    {
+      "lat": 12.99,
+      "lon": 77.415,
+      "utmEasting": 761966.578,
+      "utmNorthing": 1437271.396,
+      "worldX": -19081.971,
+      "worldZ": -952.716,
+      "sectorX": -20,
+      "sectorZ": -1,
+      "sectorId": "-20_-1"
+    },
+    {
+      "lat": 13.065,
+      "lon": 77.455,
+      "utmEasting": 766227.728,
+      "utmNorthing": 1445613.77,
+      "worldX": -14820.821,
+      "worldZ": -9295.09,
+      "sectorX": -15,
+      "sectorZ": -10,
+      "sectorId": "-15_-10"
+    },
+    {
+      "lat": 13.14,
+      "lon": 77.478,
+      "utmEasting": 768641.881,
+      "utmNorthing": 1453939.115,
+      "worldX": -12406.669,
+      "worldZ": -17620.435,
+      "sectorX": -13,
+      "sectorZ": -18,
+      "sectorId": "-13_-18"
+    }
+  ]
+}

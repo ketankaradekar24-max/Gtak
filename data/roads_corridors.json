@@ -1,0 +1,1777 @@
+{
+  "schemaVersion": "1.0.0-phase1",
+  "generatedAt": "2026-11-23T09:45:00Z",
+  "crs": "EPSG:32643",
+  "licence": "OpenStreetMap contributors (ODbL)",
+  "note": "Phase 1 schematic corridor alignments anchored on verified locality nodes; exact OSM way IDs and lane geometry deferred to Phase 2 Overpass sync and marked UNVERIFIED.",
+  "corridors": [
+    {
+      "id": "nh_44",
+      "name": "NH 44 (Bellary Rd – Hebbal – Central – Silk Board – Hosur Rd – Attibele)",
+      "ref": "NH 44",
+      "category": "national_highway",
+      "sourceId": "osm:corridor/nh44_unqueried",
+      "verificationStatus": "UNVERIFIED",
+      "coords": [
+        [
+          13.1986,
+          77.7066
+        ],
+        [
+          13.1822,
+          77.6416
+        ],
+        [
+          13.1139,
+          77.5983
+        ],
+        [
+          13.0785,
+          77.6069
+        ],
+        [
+          13.04,
+          77.59
+        ],
+        [
+          13.016,
+          77.589
+        ],
+        [
+          12.9797,
+          77.5907
+        ],
+        [
+          12.9352,
+          77.6245
+        ],
+        [
+          12.9177,
+          77.6233
+        ],
+        [
+          12.8452,
+          77.6602
+        ],
+        [
+          12.8152,
+          77.6911
+        ],
+        [
+          12.7809,
+          77.7714
+        ]
+      ],
+      "objectStatus": "UNVERIFIED",
+      "points": [
+        {
+          "lat": 13.1986,
+          "lon": 77.7066,
+          "utmEasting": 793370.66,
+          "utmNorthing": 1460681.324,
+          "worldX": 12322.111,
+          "worldZ": -24362.644,
+          "sectorX": 12,
+          "sectorZ": -25,
+          "sectorId": "12_-25"
+        },
+        {
+          "lat": 13.1822,
+          "lon": 77.6416,
+          "utmEasting": 786339.808,
+          "utmNorthing": 1458790.76,
+          "worldX": 5291.259,
+          "worldZ": -22472.08,
+          "sectorX": 5,
+          "sectorZ": -23,
+          "sectorId": "5_-23"
+        },
+        {
+          "lat": 13.1139,
+          "lon": 77.5983,
+          "utmEasting": 781721.359,
+          "utmNorthing": 1451181.61,
+          "worldX": 672.809,
+          "worldZ": -14862.93,
+          "sectorX": 0,
+          "sectorZ": -15,
+          "sectorId": "0_-15"
+        },
+        {
+          "lat": 13.0785,
+          "lon": 77.6069,
+          "utmEasting": 782694.822,
+          "utmNorthing": 1447272.788,
+          "worldX": 1646.272,
+          "worldZ": -10954.108,
+          "sectorX": 1,
+          "sectorZ": -11,
+          "sectorId": "1_-11"
+        },
+        {
+          "lat": 13.04,
+          "lon": 77.59,
+          "utmEasting": 780904.595,
+          "utmNorthing": 1442992.431,
+          "worldX": -143.954,
+          "worldZ": -6673.751,
+          "sectorX": -1,
+          "sectorZ": -7,
+          "sectorId": "-1_-7"
+        },
+        {
+          "lat": 13.016,
+          "lon": 77.589,
+          "utmEasting": 780823.15,
+          "utmNorthing": 1440334.796,
+          "worldX": -225.4,
+          "worldZ": -4016.116,
+          "sectorX": -1,
+          "sectorZ": -5,
+          "sectorId": "-1_-5"
+        },
+        {
+          "lat": 12.9797,
+          "lon": 77.5907,
+          "utmEasting": 781048.55,
+          "utmNorthing": 1436318.68,
+          "worldX": 0,
+          "worldZ": 0,
+          "sectorX": 0,
+          "sectorZ": 0,
+          "sectorId": "0_0"
+        },
+        {
+          "lat": 12.9352,
+          "lon": 77.6245,
+          "utmEasting": 784768.233,
+          "utmNorthing": 1431430.462,
+          "worldX": 3719.683,
+          "worldZ": 4888.218,
+          "sectorX": 3,
+          "sectorZ": 4,
+          "sectorId": "3_4"
+        },
+        {
+          "lat": 12.9177,
+          "lon": 77.6233,
+          "utmEasting": 784657.8,
+          "utmNorthing": 1429492.038,
+          "worldX": 3609.25,
+          "worldZ": 6826.642,
+          "sectorX": 3,
+          "sectorZ": 6,
+          "sectorId": "3_6"
+        },
+        {
+          "lat": 12.8452,
+          "lon": 77.6602,
+          "utmEasting": 788747.586,
+          "utmNorthing": 1421508.096,
+          "worldX": 7699.037,
+          "worldZ": 14810.584,
+          "sectorX": 7,
+          "sectorZ": 14,
+          "sectorId": "7_14"
+        },
+        {
+          "lat": 12.8152,
+          "lon": 77.6911,
+          "utmEasting": 792138.471,
+          "utmNorthing": 1418222.099,
+          "worldX": 11089.921,
+          "worldZ": 18096.581,
+          "sectorX": 11,
+          "sectorZ": 18,
+          "sectorId": "11_18"
+        },
+        {
+          "lat": 12.7809,
+          "lon": 77.7714,
+          "utmEasting": 800902.422,
+          "utmNorthing": 1414517.323,
+          "worldX": 19853.872,
+          "worldZ": 21801.357,
+          "sectorX": 19,
+          "sectorZ": 21,
+          "sectorId": "19_21"
+        }
+      ]
+    },
+    {
+      "id": "nh_48",
+      "name": "NH 48 (Tumkur Rd: Yeshwanthpur – Peenya – Madavara)",
+      "ref": "NH 48",
+      "category": "national_highway",
+      "sourceId": "osm:corridor/nh48_unqueried",
+      "verificationStatus": "UNVERIFIED",
+      "coords": [
+        [
+          12.9778,
+          77.5713
+        ],
+        [
+          13.0055,
+          77.5692
+        ],
+        [
+          13.0285,
+          77.5409
+        ],
+        [
+          13.027,
+          77.4941
+        ],
+        [
+          13.0623,
+          77.4754
+        ]
+      ],
+      "objectStatus": "UNVERIFIED",
+      "points": [
+        {
+          "lat": 12.9778,
+          "lon": 77.5713,
+          "utmEasting": 778944.804,
+          "utmNorthing": 1436087.053,
+          "worldX": -2103.746,
+          "worldZ": 231.627,
+          "sectorX": -3,
+          "sectorZ": 0,
+          "sectorId": "-3_0"
+        },
+        {
+          "lat": 13.0055,
+          "lon": 77.5692,
+          "utmEasting": 778685.921,
+          "utmNorthing": 1439150.781,
+          "worldX": -2362.629,
+          "worldZ": -2832.101,
+          "sectorX": -3,
+          "sectorZ": -3,
+          "sectorId": "-3_-3"
+        },
+        {
+          "lat": 13.0285,
+          "lon": 77.5409,
+          "utmEasting": 775588.889,
+          "utmNorthing": 1441665.686,
+          "worldX": -5459.661,
+          "worldZ": -5347.006,
+          "sectorX": -6,
+          "sectorZ": -6,
+          "sectorId": "-6_-6"
+        },
+        {
+          "lat": 13.027,
+          "lon": 77.4941,
+          "utmEasting": 770511.61,
+          "utmNorthing": 1441449.322,
+          "worldX": -10536.94,
+          "worldZ": -5130.642,
+          "sectorX": -11,
+          "sectorZ": -6,
+          "sectorId": "-11_-6"
+        },
+        {
+          "lat": 13.0623,
+          "lon": 77.4754,
+          "utmEasting": 768444.127,
+          "utmNorthing": 1445336.476,
+          "worldX": -12604.423,
+          "worldZ": -9017.796,
+          "sectorX": -13,
+          "sectorZ": -10,
+          "sectorId": "-13_-10"
+        }
+      ]
+    },
+    {
+      "id": "nh_75",
+      "name": "NH 75 (Old Madras Rd: Indiranagar – KR Puram – Hoskote Rd)",
+      "ref": "NH 75",
+      "category": "national_highway",
+      "sourceId": "osm:corridor/nh75_unqueried",
+      "verificationStatus": "UNVERIFIED",
+      "coords": [
+        [
+          12.9756,
+          77.6066
+        ],
+        [
+          12.9784,
+          77.6408
+        ],
+        [
+          13.0012,
+          77.6961
+        ],
+        [
+          13.028,
+          77.748
+        ],
+        [
+          13.0633,
+          77.7448
+        ]
+      ],
+      "objectStatus": "UNVERIFIED",
+      "points": [
+        {
+          "lat": 12.9756,
+          "lon": 77.6066,
+          "utmEasting": 782779.154,
+          "utmNorthing": 1435882.447,
+          "worldX": 1730.604,
+          "worldZ": 436.233,
+          "sectorX": 1,
+          "sectorZ": 0,
+          "sectorId": "1_0"
+        },
+        {
+          "lat": 12.9784,
+          "lon": 77.6408,
+          "utmEasting": 786488.523,
+          "utmNorthing": 1436230.586,
+          "worldX": 5439.973,
+          "worldZ": 88.094,
+          "sectorX": 5,
+          "sectorZ": 0,
+          "sectorId": "5_0"
+        },
+        {
+          "lat": 13.0012,
+          "lon": 77.6961,
+          "utmEasting": 792465.025,
+          "utmNorthing": 1438817.316,
+          "worldX": 11416.476,
+          "worldZ": -2498.636,
+          "sectorX": 11,
+          "sectorZ": -3,
+          "sectorId": "11_-3"
+        },
+        {
+          "lat": 13.028,
+          "lon": 77.748,
+          "utmEasting": 798066.787,
+          "utmNorthing": 1441844.377,
+          "worldX": 17018.238,
+          "worldZ": -5525.697,
+          "sectorX": 17,
+          "sectorZ": -6,
+          "sectorId": "17_-6"
+        },
+        {
+          "lat": 13.0633,
+          "lon": 77.7448,
+          "utmEasting": 797677.163,
+          "utmNorthing": 1445748.382,
+          "worldX": 16628.613,
+          "worldZ": -9429.702,
+          "sectorX": 16,
+          "sectorZ": -10,
+          "sectorId": "16_-10"
+        }
+      ]
+    },
+    {
+      "id": "nh_275",
+      "name": "NH 275 (Mysuru Rd: KR Market – Vijayanagar – Kengeri – Kumbalgodu)",
+      "ref": "NH 275",
+      "category": "national_highway",
+      "sourceId": "osm:corridor/nh275_unqueried",
+      "verificationStatus": "UNVERIFIED",
+      "coords": [
+        [
+          12.9633,
+          77.5764
+        ],
+        [
+          12.9556,
+          77.5446
+        ],
+        [
+          12.944,
+          77.515
+        ],
+        [
+          12.91,
+          77.48
+        ],
+        [
+          12.8799,
+          77.4465
+        ]
+      ],
+      "objectStatus": "UNVERIFIED",
+      "points": [
+        {
+          "lat": 12.9633,
+          "lon": 77.5764,
+          "utmEasting": 779514.619,
+          "utmNorthing": 1434487.677,
+          "worldX": -1533.93,
+          "worldZ": 1831.003,
+          "sectorX": -2,
+          "sectorZ": 1,
+          "sectorId": "-2_1"
+        },
+        {
+          "lat": 12.9556,
+          "lon": 77.5446,
+          "utmEasting": 776071.052,
+          "utmNorthing": 1433600.774,
+          "worldX": -4977.498,
+          "worldZ": 2717.906,
+          "sectorX": -5,
+          "sectorZ": 2,
+          "sectorId": "-5_2"
+        },
+        {
+          "lat": 12.944,
+          "lon": 77.515,
+          "utmEasting": 772870.42,
+          "utmNorthing": 1432285.03,
+          "worldX": -8178.13,
+          "worldZ": 4033.65,
+          "sectorX": -9,
+          "sectorZ": 4,
+          "sectorId": "-9_4"
+        },
+        {
+          "lat": 12.91,
+          "lon": 77.48,
+          "utmEasting": 769107.316,
+          "utmNorthing": 1428484.803,
+          "worldX": -11941.234,
+          "worldZ": 7833.877,
+          "sectorX": -12,
+          "sectorZ": 7,
+          "sectorId": "-12_7"
+        },
+        {
+          "lat": 12.8799,
+          "lon": 77.4465,
+          "utmEasting": 765501.944,
+          "utmNorthing": 1425118.474,
+          "worldX": -15546.606,
+          "worldZ": 11200.206,
+          "sectorX": -16,
+          "sectorZ": 11,
+          "sectorId": "-16_11"
+        }
+      ]
+    },
+    {
+      "id": "nh_648",
+      "name": "NH 648 (Satellite Town Ring Rd East: Budigere – Whitefield – Sarjapur – Attibele)",
+      "ref": "NH 648",
+      "category": "national_highway",
+      "sourceId": "osm:corridor/nh648_unqueried",
+      "verificationStatus": "UNVERIFIED",
+      "coords": [
+        [
+          13.133,
+          77.668
+        ],
+        [
+          13.0633,
+          77.7448
+        ],
+        [
+          12.9986,
+          77.761
+        ],
+        [
+          12.9407,
+          77.7466
+        ],
+        [
+          12.8816,
+          77.7538
+        ],
+        [
+          12.8543,
+          77.7943
+        ],
+        [
+          12.7809,
+          77.7714
+        ]
+      ],
+      "objectStatus": "UNVERIFIED",
+      "points": [
+        {
+          "lat": 13.133,
+          "lon": 77.668,
+          "utmEasting": 789261.101,
+          "utmNorthing": 1453374.804,
+          "worldX": 8212.551,
+          "worldZ": -17056.124,
+          "sectorX": 8,
+          "sectorZ": -18,
+          "sectorId": "8_-18"
+        },
+        {
+          "lat": 13.0633,
+          "lon": 77.7448,
+          "utmEasting": 797677.163,
+          "utmNorthing": 1445748.382,
+          "worldX": 16628.613,
+          "worldZ": -9429.702,
+          "sectorX": 16,
+          "sectorZ": -10,
+          "sectorId": "16_-10"
+        },
+        {
+          "lat": 12.9986,
+          "lon": 77.761,
+          "utmEasting": 799513.185,
+          "utmNorthing": 1438605.025,
+          "worldX": 18464.636,
+          "worldZ": -2286.345,
+          "sectorX": 18,
+          "sectorZ": -3,
+          "sectorId": "18_-3"
+        },
+        {
+          "lat": 12.9407,
+          "lon": 77.7466,
+          "utmEasting": 798019.001,
+          "utmNorthing": 1432178.519,
+          "worldX": 16970.451,
+          "worldZ": 4140.161,
+          "sectorX": 16,
+          "sectorZ": 4,
+          "sectorId": "16_4"
+        },
+        {
+          "lat": 12.8816,
+          "lon": 77.7538,
+          "utmEasting": 798871.095,
+          "utmNorthing": 1425644.481,
+          "worldX": 17822.545,
+          "worldZ": 10674.199,
+          "sectorX": 17,
+          "sectorZ": 10,
+          "sectorId": "17_10"
+        },
+        {
+          "lat": 12.8543,
+          "lon": 77.7943,
+          "utmEasting": 803302.567,
+          "utmNorthing": 1422669.764,
+          "worldX": 22254.018,
+          "worldZ": 13648.916,
+          "sectorX": 22,
+          "sectorZ": 13,
+          "sectorId": "22_13"
+        },
+        {
+          "lat": 12.7809,
+          "lon": 77.7714,
+          "utmEasting": 800902.422,
+          "utmNorthing": 1414517.323,
+          "worldX": 19853.872,
+          "worldZ": 21801.357,
+          "sectorX": 19,
+          "sectorZ": 21,
+          "sectorId": "19_21"
+        }
+      ]
+    },
+    {
+      "id": "nh_948",
+      "name": "NH 948 (Kanakapura Rd: KR Market – Banashankari – Kanakapura South)",
+      "ref": "NH 948",
+      "category": "national_highway",
+      "sourceId": "osm:corridor/nh948_unqueried",
+      "verificationStatus": "UNVERIFIED",
+      "coords": [
+        [
+          12.9633,
+          77.5764
+        ],
+        [
+          12.9417,
+          77.5755
+        ],
+        [
+          12.9112,
+          77.5729
+        ],
+        [
+          12.874,
+          77.551
+        ],
+        [
+          12.815,
+          77.52
+        ]
+      ],
+      "objectStatus": "UNVERIFIED",
+      "points": [
+        {
+          "lat": 12.9633,
+          "lon": 77.5764,
+          "utmEasting": 779514.619,
+          "utmNorthing": 1434487.677,
+          "worldX": -1533.93,
+          "worldZ": 1831.003,
+          "sectorX": -2,
+          "sectorZ": 1,
+          "sectorId": "-2_1"
+        },
+        {
+          "lat": 12.9417,
+          "lon": 77.5755,
+          "utmEasting": 779441.024,
+          "utmNorthing": 1432095.85,
+          "worldX": -1607.526,
+          "worldZ": 4222.83,
+          "sectorX": -2,
+          "sectorZ": 4,
+          "sectorId": "-2_4"
+        },
+        {
+          "lat": 12.9112,
+          "lon": 77.5729,
+          "utmEasting": 779192.688,
+          "utmNorthing": 1428717.063,
+          "worldX": -1855.861,
+          "worldZ": 7601.617,
+          "sectorX": -2,
+          "sectorZ": 7,
+          "sectorId": "-2_7"
+        },
+        {
+          "lat": 12.874,
+          "lon": 77.551,
+          "utmEasting": 776855.759,
+          "utmNorthing": 1424575.817,
+          "worldX": -4192.791,
+          "worldZ": 11742.863,
+          "sectorX": -5,
+          "sectorZ": 11,
+          "sectorId": "-5_11"
+        },
+        {
+          "lat": 12.815,
+          "lon": 77.52,
+          "utmEasting": 773553.292,
+          "utmNorthing": 1418012.364,
+          "worldX": -7495.258,
+          "worldZ": 18306.316,
+          "sectorX": -8,
+          "sectorZ": 18,
+          "sectorId": "-8_18"
+        }
+      ]
+    },
+    {
+      "id": "outer_ring_road",
+      "name": "Outer Ring Road (ORR)",
+      "ref": "ORR",
+      "category": "ring_road",
+      "sourceId": "osm:corridor/orr_unqueried",
+      "verificationStatus": "UNVERIFIED",
+      "coords": [
+        [
+          12.9177,
+          77.6233
+        ],
+        [
+          12.91,
+          77.64
+        ],
+        [
+          12.9279,
+          77.6762
+        ],
+        [
+          12.9591,
+          77.6974
+        ],
+        [
+          13.0012,
+          77.6961
+        ],
+        [
+          13.0266,
+          77.6608
+        ],
+        [
+          13.036,
+          77.6226
+        ],
+        [
+          13.04,
+          77.59
+        ],
+        [
+          13.0285,
+          77.5409
+        ],
+        [
+          12.9867,
+          77.5386
+        ],
+        [
+          12.9719,
+          77.533
+        ],
+        [
+          12.9577,
+          77.5262
+        ],
+        [
+          12.9255,
+          77.5468
+        ],
+        [
+          12.9063,
+          77.5857
+        ],
+        [
+          12.9166,
+          77.6101
+        ],
+        [
+          12.9177,
+          77.6233
+        ]
+      ],
+      "objectStatus": "UNVERIFIED",
+      "points": [
+        {
+          "lat": 12.9177,
+          "lon": 77.6233,
+          "utmEasting": 784657.8,
+          "utmNorthing": 1429492.038,
+          "worldX": 3609.25,
+          "worldZ": 6826.642,
+          "sectorX": 3,
+          "sectorZ": 6,
+          "sectorId": "3_6"
+        },
+        {
+          "lat": 12.91,
+          "lon": 77.64,
+          "utmEasting": 786479.881,
+          "utmNorthing": 1428658.342,
+          "worldX": 5431.332,
+          "worldZ": 7660.338,
+          "sectorX": 5,
+          "sectorZ": 7,
+          "sectorId": "5_7"
+        },
+        {
+          "lat": 12.9279,
+          "lon": 77.6762,
+          "utmEasting": 790389.994,
+          "utmNorthing": 1430680.555,
+          "worldX": 9341.444,
+          "worldZ": 5638.125,
+          "sectorX": 9,
+          "sectorZ": 5,
+          "sectorId": "9_5"
+        },
+        {
+          "lat": 12.9591,
+          "lon": 77.6974,
+          "utmEasting": 792655.457,
+          "utmNorthing": 1434158.464,
+          "worldX": 11606.908,
+          "worldZ": 2160.216,
+          "sectorX": 11,
+          "sectorZ": 2,
+          "sectorId": "11_2"
+        },
+        {
+          "lat": 13.0012,
+          "lon": 77.6961,
+          "utmEasting": 792465.025,
+          "utmNorthing": 1438817.316,
+          "worldX": 11416.476,
+          "worldZ": -2498.636,
+          "sectorX": 11,
+          "sectorZ": -3,
+          "sectorId": "11_-3"
+        },
+        {
+          "lat": 13.0266,
+          "lon": 77.6608,
+          "utmEasting": 788603.851,
+          "utmNorthing": 1441588.623,
+          "worldX": 7555.302,
+          "worldZ": -5269.943,
+          "sectorX": 7,
+          "sectorZ": -6,
+          "sectorId": "7_-6"
+        },
+        {
+          "lat": 13.036,
+          "lon": 77.6226,
+          "utmEasting": 784447.101,
+          "utmNorthing": 1442586.003,
+          "worldX": 3398.552,
+          "worldZ": -6267.323,
+          "sectorX": 3,
+          "sectorZ": -7,
+          "sectorId": "3_-7"
+        },
+        {
+          "lat": 13.04,
+          "lon": 77.59,
+          "utmEasting": 780904.595,
+          "utmNorthing": 1442992.431,
+          "worldX": -143.954,
+          "worldZ": -6673.751,
+          "sectorX": -1,
+          "sectorZ": -7,
+          "sectorId": "-1_-7"
+        },
+        {
+          "lat": 13.0285,
+          "lon": 77.5409,
+          "utmEasting": 775588.889,
+          "utmNorthing": 1441665.686,
+          "worldX": -5459.661,
+          "worldZ": -5347.006,
+          "sectorX": -6,
+          "sectorZ": -6,
+          "sectorId": "-6_-6"
+        },
+        {
+          "lat": 12.9867,
+          "lon": 77.5386,
+          "utmEasting": 775385.451,
+          "utmNorthing": 1437036.575,
+          "worldX": -5663.099,
+          "worldZ": -717.895,
+          "sectorX": -6,
+          "sectorZ": -1,
+          "sectorId": "-6_-1"
+        },
+        {
+          "lat": 12.9719,
+          "lon": 77.533,
+          "utmEasting": 774793.884,
+          "utmNorthing": 1435392.403,
+          "worldX": -6254.665,
+          "worldZ": 926.277,
+          "sectorX": -7,
+          "sectorZ": 0,
+          "sectorId": "-7_0"
+        },
+        {
+          "lat": 12.9577,
+          "lon": 77.5262,
+          "utmEasting": 774071.306,
+          "utmNorthing": 1433813.379,
+          "worldX": -6977.243,
+          "worldZ": 2505.301,
+          "sectorX": -7,
+          "sectorZ": 2,
+          "sectorId": "-7_2"
+        },
+        {
+          "lat": 12.9255,
+          "lon": 77.5468,
+          "utmEasting": 776343.064,
+          "utmNorthing": 1430271.544,
+          "worldX": -4705.486,
+          "worldZ": 6047.136,
+          "sectorX": -5,
+          "sectorZ": 6,
+          "sectorId": "-5_6"
+        },
+        {
+          "lat": 12.9063,
+          "lon": 77.5857,
+          "utmEasting": 780587.977,
+          "utmNorthing": 1428188.684,
+          "worldX": -460.572,
+          "worldZ": 8129.996,
+          "sectorX": -1,
+          "sectorZ": 8,
+          "sectorId": "-1_8"
+        },
+        {
+          "lat": 12.9166,
+          "lon": 77.6101,
+          "utmEasting": 783225.79,
+          "utmNorthing": 1429355.637,
+          "worldX": 2177.24,
+          "worldZ": 6963.044,
+          "sectorX": 2,
+          "sectorZ": 6,
+          "sectorId": "2_6"
+        },
+        {
+          "lat": 12.9177,
+          "lon": 77.6233,
+          "utmEasting": 784657.8,
+          "utmNorthing": 1429492.038,
+          "worldX": 3609.25,
+          "worldZ": 6826.642,
+          "sectorX": 3,
+          "sectorZ": 6,
+          "sectorId": "3_6"
+        }
+      ]
+    },
+    {
+      "id": "hosur_road",
+      "name": "Hosur Road",
+      "category": "arterial",
+      "sourceId": "osm:corridor/hosur_rd_unqueried",
+      "verificationStatus": "UNVERIFIED",
+      "coords": [
+        [
+          12.9625,
+          77.6039
+        ],
+        [
+          12.9352,
+          77.6245
+        ],
+        [
+          12.9177,
+          77.6233
+        ],
+        [
+          12.885,
+          77.642
+        ],
+        [
+          12.8452,
+          77.6602
+        ],
+        [
+          12.8152,
+          77.6911
+        ]
+      ],
+      "objectStatus": "UNVERIFIED",
+      "points": [
+        {
+          "lat": 12.9625,
+          "lon": 77.6039,
+          "utmEasting": 782500.859,
+          "utmNorthing": 1434429.421,
+          "worldX": 1452.309,
+          "worldZ": 1889.259,
+          "sectorX": 1,
+          "sectorZ": 1,
+          "sectorId": "1_1"
+        },
+        {
+          "lat": 12.9352,
+          "lon": 77.6245,
+          "utmEasting": 784768.233,
+          "utmNorthing": 1431430.462,
+          "worldX": 3719.683,
+          "worldZ": 4888.218,
+          "sectorX": 3,
+          "sectorZ": 4,
+          "sectorId": "3_4"
+        },
+        {
+          "lat": 12.9177,
+          "lon": 77.6233,
+          "utmEasting": 784657.8,
+          "utmNorthing": 1429492.038,
+          "worldX": 3609.25,
+          "worldZ": 6826.642,
+          "sectorX": 3,
+          "sectorZ": 6,
+          "sectorId": "3_6"
+        },
+        {
+          "lat": 12.885,
+          "lon": 77.642,
+          "utmEasting": 786725.554,
+          "utmNorthing": 1425893.28,
+          "worldX": 5677.004,
+          "worldZ": 10425.4,
+          "sectorX": 5,
+          "sectorZ": 10,
+          "sectorId": "5_10"
+        },
+        {
+          "lat": 12.8452,
+          "lon": 77.6602,
+          "utmEasting": 788747.586,
+          "utmNorthing": 1421508.096,
+          "worldX": 7699.037,
+          "worldZ": 14810.584,
+          "sectorX": 7,
+          "sectorZ": 14,
+          "sectorId": "7_14"
+        },
+        {
+          "lat": 12.8152,
+          "lon": 77.6911,
+          "utmEasting": 792138.471,
+          "utmNorthing": 1418222.099,
+          "worldX": 11089.921,
+          "worldZ": 18096.581,
+          "sectorX": 11,
+          "sectorZ": 18,
+          "sectorId": "11_18"
+        }
+      ]
+    },
+    {
+      "id": "mysore_road",
+      "name": "Mysore Road",
+      "category": "arterial",
+      "sourceId": "osm:corridor/mysore_rd_unqueried",
+      "verificationStatus": "UNVERIFIED",
+      "coords": [
+        [
+          12.9633,
+          77.5764
+        ],
+        [
+          12.9604,
+          77.5673
+        ],
+        [
+          12.944,
+          77.515
+        ],
+        [
+          12.91,
+          77.48
+        ]
+      ],
+      "objectStatus": "UNVERIFIED",
+      "points": [
+        {
+          "lat": 12.9633,
+          "lon": 77.5764,
+          "utmEasting": 779514.619,
+          "utmNorthing": 1434487.677,
+          "worldX": -1533.93,
+          "worldZ": 1831.003,
+          "sectorX": -2,
+          "sectorZ": 1,
+          "sectorId": "-2_1"
+        },
+        {
+          "lat": 12.9604,
+          "lon": 77.5673,
+          "utmEasting": 778529.985,
+          "utmNorthing": 1434156.732,
+          "worldX": -2518.564,
+          "worldZ": 2161.948,
+          "sectorX": -3,
+          "sectorZ": 2,
+          "sectorId": "-3_2"
+        },
+        {
+          "lat": 12.944,
+          "lon": 77.515,
+          "utmEasting": 772870.42,
+          "utmNorthing": 1432285.03,
+          "worldX": -8178.13,
+          "worldZ": 4033.65,
+          "sectorX": -9,
+          "sectorZ": 4,
+          "sectorId": "-9_4"
+        },
+        {
+          "lat": 12.91,
+          "lon": 77.48,
+          "utmEasting": 769107.316,
+          "utmNorthing": 1428484.803,
+          "worldX": -11941.234,
+          "worldZ": 7833.877,
+          "sectorX": -12,
+          "sectorZ": 7,
+          "sectorId": "-12_7"
+        }
+      ]
+    },
+    {
+      "id": "tumkur_road",
+      "name": "Tumkur Road",
+      "category": "arterial",
+      "sourceId": "osm:corridor/tumkur_rd_unqueried",
+      "verificationStatus": "UNVERIFIED",
+      "coords": [
+        [
+          12.9778,
+          77.5713
+        ],
+        [
+          13.0055,
+          77.5692
+        ],
+        [
+          13.0285,
+          77.5409
+        ],
+        [
+          13.027,
+          77.4941
+        ]
+      ],
+      "objectStatus": "UNVERIFIED",
+      "points": [
+        {
+          "lat": 12.9778,
+          "lon": 77.5713,
+          "utmEasting": 778944.804,
+          "utmNorthing": 1436087.053,
+          "worldX": -2103.746,
+          "worldZ": 231.627,
+          "sectorX": -3,
+          "sectorZ": 0,
+          "sectorId": "-3_0"
+        },
+        {
+          "lat": 13.0055,
+          "lon": 77.5692,
+          "utmEasting": 778685.921,
+          "utmNorthing": 1439150.781,
+          "worldX": -2362.629,
+          "worldZ": -2832.101,
+          "sectorX": -3,
+          "sectorZ": -3,
+          "sectorId": "-3_-3"
+        },
+        {
+          "lat": 13.0285,
+          "lon": 77.5409,
+          "utmEasting": 775588.889,
+          "utmNorthing": 1441665.686,
+          "worldX": -5459.661,
+          "worldZ": -5347.006,
+          "sectorX": -6,
+          "sectorZ": -6,
+          "sectorId": "-6_-6"
+        },
+        {
+          "lat": 13.027,
+          "lon": 77.4941,
+          "utmEasting": 770511.61,
+          "utmNorthing": 1441449.322,
+          "worldX": -10536.94,
+          "worldZ": -5130.642,
+          "sectorX": -11,
+          "sectorZ": -6,
+          "sectorId": "-11_-6"
+        }
+      ]
+    },
+    {
+      "id": "bellary_road",
+      "name": "Bellary Road",
+      "category": "arterial",
+      "sourceId": "osm:corridor/bellary_rd_unqueried",
+      "verificationStatus": "UNVERIFIED",
+      "coords": [
+        [
+          12.9797,
+          77.5907
+        ],
+        [
+          12.9921,
+          77.5914
+        ],
+        [
+          13.04,
+          77.59
+        ],
+        [
+          13.0785,
+          77.6069
+        ],
+        [
+          13.1139,
+          77.5983
+        ]
+      ],
+      "objectStatus": "UNVERIFIED",
+      "points": [
+        {
+          "lat": 12.9797,
+          "lon": 77.5907,
+          "utmEasting": 781048.55,
+          "utmNorthing": 1436318.68,
+          "worldX": 0,
+          "worldZ": 0,
+          "sectorX": 0,
+          "sectorZ": 0,
+          "sectorId": "0_0"
+        },
+        {
+          "lat": 12.9921,
+          "lon": 77.5914,
+          "utmEasting": 781110.576,
+          "utmNorthing": 1437691.991,
+          "worldX": 62.026,
+          "worldZ": -1373.31,
+          "sectorX": 0,
+          "sectorZ": -2,
+          "sectorId": "0_-2"
+        },
+        {
+          "lat": 13.04,
+          "lon": 77.59,
+          "utmEasting": 780904.595,
+          "utmNorthing": 1442992.431,
+          "worldX": -143.954,
+          "worldZ": -6673.751,
+          "sectorX": -1,
+          "sectorZ": -7,
+          "sectorId": "-1_-7"
+        },
+        {
+          "lat": 13.0785,
+          "lon": 77.6069,
+          "utmEasting": 782694.822,
+          "utmNorthing": 1447272.788,
+          "worldX": 1646.272,
+          "worldZ": -10954.108,
+          "sectorX": 1,
+          "sectorZ": -11,
+          "sectorId": "1_-11"
+        },
+        {
+          "lat": 13.1139,
+          "lon": 77.5983,
+          "utmEasting": 781721.359,
+          "utmNorthing": 1451181.61,
+          "worldX": 672.809,
+          "worldZ": -14862.93,
+          "sectorX": 0,
+          "sectorZ": -15,
+          "sectorId": "0_-15"
+        }
+      ]
+    },
+    {
+      "id": "old_madras_road",
+      "name": "Old Madras Road",
+      "category": "arterial",
+      "sourceId": "osm:corridor/old_madras_rd_unqueried",
+      "verificationStatus": "UNVERIFIED",
+      "coords": [
+        [
+          12.9778,
+          77.6246
+        ],
+        [
+          12.9784,
+          77.6408
+        ],
+        [
+          13.0012,
+          77.6961
+        ],
+        [
+          13.028,
+          77.748
+        ]
+      ],
+      "objectStatus": "UNVERIFIED",
+      "points": [
+        {
+          "lat": 12.9778,
+          "lon": 77.6246,
+          "utmEasting": 784730.625,
+          "utmNorthing": 1436146.01,
+          "worldX": 3682.075,
+          "worldZ": 172.67,
+          "sectorX": 3,
+          "sectorZ": 0,
+          "sectorId": "3_0"
+        },
+        {
+          "lat": 12.9784,
+          "lon": 77.6408,
+          "utmEasting": 786488.523,
+          "utmNorthing": 1436230.586,
+          "worldX": 5439.973,
+          "worldZ": 88.094,
+          "sectorX": 5,
+          "sectorZ": 0,
+          "sectorId": "5_0"
+        },
+        {
+          "lat": 13.0012,
+          "lon": 77.6961,
+          "utmEasting": 792465.025,
+          "utmNorthing": 1438817.316,
+          "worldX": 11416.476,
+          "worldZ": -2498.636,
+          "sectorX": 11,
+          "sectorZ": -3,
+          "sectorId": "11_-3"
+        },
+        {
+          "lat": 13.028,
+          "lon": 77.748,
+          "utmEasting": 798066.787,
+          "utmNorthing": 1441844.377,
+          "worldX": 17018.238,
+          "worldZ": -5525.697,
+          "sectorX": 17,
+          "sectorZ": -6,
+          "sectorId": "17_-6"
+        }
+      ]
+    },
+    {
+      "id": "magadi_road",
+      "name": "Magadi Road",
+      "category": "arterial",
+      "sourceId": "osm:corridor/magadi_rd_unqueried",
+      "verificationStatus": "UNVERIFIED",
+      "coords": [
+        [
+          12.9778,
+          77.5713
+        ],
+        [
+          12.9757,
+          77.5568
+        ],
+        [
+          12.9742,
+          77.5455
+        ],
+        [
+          12.9838,
+          77.5293
+        ]
+      ],
+      "objectStatus": "UNVERIFIED",
+      "points": [
+        {
+          "lat": 12.9778,
+          "lon": 77.5713,
+          "utmEasting": 778944.804,
+          "utmNorthing": 1436087.053,
+          "worldX": -2103.746,
+          "worldZ": 231.627,
+          "sectorX": -3,
+          "sectorZ": 0,
+          "sectorId": "-3_0"
+        },
+        {
+          "lat": 12.9757,
+          "lon": 77.5568,
+          "utmEasting": 777373.169,
+          "utmNorthing": 1435838.784,
+          "worldX": -3675.381,
+          "worldZ": 479.896,
+          "sectorX": -4,
+          "sectorZ": 0,
+          "sectorId": "-4_0"
+        },
+        {
+          "lat": 12.9742,
+          "lon": 77.5455,
+          "utmEasting": 776148.219,
+          "utmNorthing": 1435660.485,
+          "worldX": -4900.33,
+          "worldZ": 658.195,
+          "sectorX": -5,
+          "sectorZ": 0,
+          "sectorId": "-5_0"
+        },
+        {
+          "lat": 12.9838,
+          "lon": 77.5293,
+          "utmEasting": 774379.185,
+          "utmNorthing": 1436705.553,
+          "worldX": -6669.364,
+          "worldZ": -386.873,
+          "sectorX": -7,
+          "sectorZ": -1,
+          "sectorId": "-7_-1"
+        }
+      ]
+    },
+    {
+      "id": "kanakapura_road",
+      "name": "Kanakapura Road",
+      "category": "arterial",
+      "sourceId": "osm:corridor/kanakapura_rd_unqueried",
+      "verificationStatus": "UNVERIFIED",
+      "coords": [
+        [
+          12.95,
+          77.59
+        ],
+        [
+          12.9299,
+          77.5838
+        ],
+        [
+          12.9112,
+          77.5729
+        ],
+        [
+          12.885,
+          77.555
+        ]
+      ],
+      "objectStatus": "UNVERIFIED",
+      "points": [
+        {
+          "lat": 12.95,
+          "lon": 77.59,
+          "utmEasting": 781005.928,
+          "utmNorthing": 1433030.465,
+          "worldX": -42.622,
+          "worldZ": 3288.215,
+          "sectorX": -1,
+          "sectorZ": 3,
+          "sectorId": "-1_3"
+        },
+        {
+          "lat": 12.9299,
+          "lon": 77.5838,
+          "utmEasting": 780355.318,
+          "utmNorthing": 1430798.828,
+          "worldX": -693.232,
+          "worldZ": 5519.852,
+          "sectorX": -1,
+          "sectorZ": 5,
+          "sectorId": "-1_5"
+        },
+        {
+          "lat": 12.9112,
+          "lon": 77.5729,
+          "utmEasting": 779192.688,
+          "utmNorthing": 1428717.063,
+          "worldX": -1855.861,
+          "worldZ": 7601.617,
+          "sectorX": -2,
+          "sectorZ": 7,
+          "sectorId": "-2_7"
+        },
+        {
+          "lat": 12.885,
+          "lon": 77.555,
+          "utmEasting": 777278.022,
+          "utmNorthing": 1425797.667,
+          "worldX": -3770.527,
+          "worldZ": 10521.013,
+          "sectorX": -4,
+          "sectorZ": 10,
+          "sectorId": "-4_10"
+        }
+      ]
+    },
+    {
+      "id": "sarjapur_road",
+      "name": "Sarjapur Road",
+      "category": "arterial",
+      "sourceId": "osm:corridor/sarjapur_rd_unqueried",
+      "verificationStatus": "UNVERIFIED",
+      "coords": [
+        [
+          12.9352,
+          77.6245
+        ],
+        [
+          12.912,
+          77.685
+        ],
+        [
+          12.8816,
+          77.7538
+        ],
+        [
+          12.8543,
+          77.7943
+        ]
+      ],
+      "objectStatus": "UNVERIFIED",
+      "points": [
+        {
+          "lat": 12.9352,
+          "lon": 77.6245,
+          "utmEasting": 784768.233,
+          "utmNorthing": 1431430.462,
+          "worldX": 3719.683,
+          "worldZ": 4888.218,
+          "sectorX": 3,
+          "sectorZ": 4,
+          "sectorId": "3_4"
+        },
+        {
+          "lat": 12.912,
+          "lon": 77.685,
+          "utmEasting": 791363.955,
+          "utmNorthing": 1428930.502,
+          "worldX": 10315.406,
+          "worldZ": 7388.178,
+          "sectorX": 10,
+          "sectorZ": 7,
+          "sectorId": "10_7"
+        },
+        {
+          "lat": 12.8816,
+          "lon": 77.7538,
+          "utmEasting": 798871.095,
+          "utmNorthing": 1425644.481,
+          "worldX": 17822.545,
+          "worldZ": 10674.199,
+          "sectorX": 17,
+          "sectorZ": 10,
+          "sectorId": "17_10"
+        },
+        {
+          "lat": 12.8543,
+          "lon": 77.7943,
+          "utmEasting": 803302.567,
+          "utmNorthing": 1422669.764,
+          "worldX": 22254.018,
+          "worldZ": 13648.916,
+          "sectorX": 22,
+          "sectorZ": 13,
+          "sectorId": "22_13"
+        }
+      ]
+    },
+    {
+      "id": "bannerghatta_road",
+      "name": "Bannerghatta Road",
+      "category": "arterial",
+      "sourceId": "osm:corridor/bannerghatta_rd_unqueried",
+      "verificationStatus": "UNVERIFIED",
+      "coords": [
+        [
+          12.9566,
+          77.5997
+        ],
+        [
+          12.9299,
+          77.599
+        ],
+        [
+          12.8959,
+          77.5994
+        ],
+        [
+          12.83,
+          77.585
+        ]
+      ],
+      "objectStatus": "UNVERIFIED",
+      "points": [
+        {
+          "lat": 12.9566,
+          "lon": 77.5997,
+          "utmEasting": 782051.561,
+          "utmNorthing": 1433771.708,
+          "worldX": 1003.012,
+          "worldZ": 2546.972,
+          "sectorX": 1,
+          "sectorZ": 2,
+          "sectorId": "1_2"
+        },
+        {
+          "lat": 12.9299,
+          "lon": 77.599,
+          "utmEasting": 782005.617,
+          "utmNorthing": 1430815.541,
+          "worldX": 957.067,
+          "worldZ": 5503.139,
+          "sectorX": 0,
+          "sectorZ": 5,
+          "sectorId": "0_5"
+        },
+        {
+          "lat": 12.8959,
+          "lon": 77.5994,
+          "utmEasting": 782087.228,
+          "utmNorthing": 1427052.567,
+          "worldX": 1038.678,
+          "worldZ": 9266.113,
+          "sectorX": 1,
+          "sectorZ": 9,
+          "sectorId": "1_9"
+        },
+        {
+          "lat": 12.83,
+          "lon": 77.585,
+          "utmEasting": 780596.887,
+          "utmNorthing": 1419742.479,
+          "worldX": -451.662,
+          "worldZ": 16576.201,
+          "sectorX": -1,
+          "sectorZ": 16,
+          "sectorId": "-1_16"
+        }
+      ]
+    },
+    {
+      "id": "old_airport_road",
+      "name": "Old Airport Road",
+      "category": "arterial",
+      "sourceId": "osm:corridor/old_airport_rd_unqueried",
+      "verificationStatus": "UNVERIFIED",
+      "coords": [
+        [
+          12.9735,
+          77.6202
+        ],
+        [
+          12.9608,
+          77.6361
+        ],
+        [
+          12.9592,
+          77.6606
+        ],
+        [
+          12.9591,
+          77.6974
+        ],
+        [
+          12.9407,
+          77.7466
+        ]
+      ],
+      "objectStatus": "UNVERIFIED",
+      "points": [
+        {
+          "lat": 12.9735,
+          "lon": 77.6202,
+          "utmEasting": 784257.878,
+          "utmNorthing": 1435665.127,
+          "worldX": 3209.329,
+          "worldZ": 653.553,
+          "sectorX": 3,
+          "sectorZ": 0,
+          "sectorId": "3_0"
+        },
+        {
+          "lat": 12.9608,
+          "lon": 77.6361,
+          "utmEasting": 785998.446,
+          "utmNorthing": 1434277.126,
+          "worldX": 4949.896,
+          "worldZ": 2041.554,
+          "sectorX": 4,
+          "sectorZ": 2,
+          "sectorId": "4_2"
+        },
+        {
+          "lat": 12.9592,
+          "lon": 77.6606,
+          "utmEasting": 788660.094,
+          "utmNorthing": 1434127.61,
+          "worldX": 7611.544,
+          "worldZ": 2191.07,
+          "sectorX": 7,
+          "sectorZ": 2,
+          "sectorId": "7_2"
+        },
+        {
+          "lat": 12.9591,
+          "lon": 77.6974,
+          "utmEasting": 792655.457,
+          "utmNorthing": 1434158.464,
+          "worldX": 11606.908,
+          "worldZ": 2160.216,
+          "sectorX": 11,
+          "sectorZ": 2,
+          "sectorId": "11_2"
+        },
+        {
+          "lat": 12.9407,
+          "lon": 77.7466,
+          "utmEasting": 798019.001,
+          "utmNorthing": 1432178.519,
+          "worldX": 16970.451,
+          "worldZ": 4140.161,
+          "sectorX": 16,
+          "sectorZ": 4,
+          "sectorId": "16_4"
+        }
+      ]
+    },
+    {
+      "id": "airport_access_road",
+      "name": "Kempegowda Airport Access Road",
+      "category": "arterial",
+      "sourceId": "osm:corridor/kia_access_unqueried",
+      "verificationStatus": "UNVERIFIED",
+      "coords": [
+        [
+          13.1139,
+          77.5983
+        ],
+        [
+          13.145,
+          77.63
+        ],
+        [
+          13.1822,
+          77.6416
+        ],
+        [
+          13.1986,
+          77.7066
+        ]
+      ],
+      "objectStatus": "UNVERIFIED",
+      "points": [
+        {
+          "lat": 13.1139,
+          "lon": 77.5983,
+          "utmEasting": 781721.359,
+          "utmNorthing": 1451181.61,
+          "worldX": 672.809,
+          "worldZ": -14862.93,
+          "sectorX": 0,
+          "sectorZ": -15,
+          "sectorId": "0_-15"
+        },
+        {
+          "lat": 13.145,
+          "lon": 77.63,
+          "utmEasting": 785124.687,
+          "utmNorthing": 1454659.778,
+          "worldX": 4076.138,
+          "worldZ": -18341.098,
+          "sectorX": 4,
+          "sectorZ": -19,
+          "sectorId": "4_-19"
+        },
+        {
+          "lat": 13.1822,
+          "lon": 77.6416,
+          "utmEasting": 786339.808,
+          "utmNorthing": 1458790.76,
+          "worldX": 5291.259,
+          "worldZ": -22472.08,
+          "sectorX": 5,
+          "sectorZ": -23,
+          "sectorId": "5_-23"
+        },
+        {
+          "lat": 13.1986,
+          "lon": 77.7066,
+          "utmEasting": 793370.66,
+          "utmNorthing": 1460681.324,
+          "worldX": 12322.111,
+          "worldZ": -24362.644,
+          "sectorX": 12,
+          "sectorZ": -25,
+          "sectorId": "12_-25"
+        }
+      ]
+    }
+  ]
+}

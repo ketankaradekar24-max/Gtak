@@ -13,7 +13,7 @@ import { PauseMenuModal, PauseTab } from './components/PauseMenuModal';
 import { SmartphoneOverlay } from './components/SmartphoneOverlay';
 import { TitleScreen } from './components/TitleScreen';
 import { BengaluruEngine } from './game/BengaluruEngine';
-import { DistrictId, HudSnapshot } from './game/types';
+import { HudSnapshot } from './game/types';
 
 export default function App() {
   const canvasMountRef = useRef<HTMLDivElement | null>(null);
@@ -153,7 +153,7 @@ export default function App() {
     engineRef.current?.clearWaypoint();
   }, []);
 
-  const handleFastTravel = useCallback((districtId: DistrictId) => {
+  const handleFastTravel = useCallback((districtId: string) => {
     engineRef.current?.teleportToDistrict(districtId);
   }, []);
 
@@ -266,6 +266,7 @@ export default function App() {
           onToggleStudio={() => engineRef.current?.toggleStudioMode()}
           onCancelMission={() => engineRef.current?.cancelMission()}
           onCancelRoute={() => engineRef.current?.cancelNavigation()}
+          onSwitchInterchange={() => engineRef.current?.switchInterchangeLine()}
         />
       )}
 
@@ -362,6 +363,7 @@ export default function App() {
           onTravelRoute={(route) => engineRef.current?.travelRoute(route)}
           onCancelNavigation={() => engineRef.current?.cancelNavigation()}
           onImportGeoJson={(raw) => engineRef.current!.importCustomGeoJson(raw)}
+          onEnterMetroStation={(stationId) => engineRef.current?.enterMetroStation(stationId)}
         />
       )}
 

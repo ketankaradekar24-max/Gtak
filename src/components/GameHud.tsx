@@ -5,6 +5,7 @@ import {
   Armchair,
   Camera,
   Car,
+  Cloud,
   CloudFog,
   CloudLightning,
   CloudRain,
@@ -66,6 +67,7 @@ interface GameHudProps {
   onToggleStudio: () => void;
   onCancelMission: () => void;
   onCancelRoute: () => void;
+  onSwitchInterchange?: () => void;
 }
 
 const WEAPONS: Array<{ id: WeaponKind; key: string; label: string }> = [
@@ -83,18 +85,20 @@ function formatClock(hours: number): string {
 
 function weatherLabel(w: HudSnapshot['weather']): string {
   switch (w) {
+    case 'partly_cloudy':
+      return 'Partly Cloudy';
     case 'light_rain':
       return 'Light Rain';
     case 'monsoon':
-      return 'Monsoon Rain';
+      return 'Heavy Rain';
     case 'thunderstorm':
       return 'Thunderstorm';
     case 'fog':
-      return 'Morning Fog';
+      return 'Natural Fog';
     case 'cloudy':
-      return 'Cloudy';
+      return 'Overcast';
     default:
-      return 'Clear';
+      return 'Clear Sky';
   }
 }
 
@@ -130,6 +134,7 @@ export const GameHud: React.FC<GameHudProps> = ({
   onToggleStudio,
   onCancelMission,
   onCancelRoute,
+  onSwitchInterchange,
 }) => {
   const ui = getUiStrings(hud.language);
   const isNight = hud.timeOfDayHours < 6 || hud.timeOfDayHours >= 19;
@@ -205,39 +210,50 @@ export const GameHud: React.FC<GameHudProps> = ({
     hud.activeInterior === 'whitefield_apt';
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-10 flex flex-col justify-between p-4">
+    <div className="pointer-events-none fixed inset-0 z-10 flex flex-col justify-between p-2 sm:p-4">
       {/* Top Row */}
-      <div className="flex items-start justify-between gap-4">
-        <div className="pointer-events-auto flex flex-col gap-2">
-          <div className="rounded-lg border border-slate-700/80 bg-slate-950/95 px-3.5 py-2.5">
-            <div className="flex items-baseline gap-2.5">
-              <span className="font-display text-base font-bold tracking-wide text-slate-100">
-                {hud.locationAnchorLabel || hud.districtName}
-              </span>
-              <span className="text-xs text-amber-400">{hud.districtKannada}</span>
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-start justify-between gap-2 sm:gap-4">
+        <div className="pointer-events-auto flex flex-col gap-1.5 sm:gap-2 min-w-0">
+          <div className="rounded-lg border border-slate-700/80 bg-slate-950/95 px-2.5 py-2 sm:px-3.5 sm:py-2.5">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+              <div className="flex items-baseline gap-2 min-w-0">
+                <span className="font-display text-sm sm:text-base font-bold tracking-wide text-slate-100 truncate">
+                  {hud.locationAnchorLabel || hud.districtName}
+                </span>
+                {hud.districtKannada && (
+                  <span className="text-[11px] sm:text-xs text-amber-400 shrink-0">{hud.districtKannada}</span>
+                )}
+              </div>
+              {hud.worldMode === 'geo_1m' && (
+                <span className="font-mono-hud text-[10px] font-semibold text-sky-300 shrink-0">
+                  Sector {hud.sectorId} · {hud.geoZoneName} Zone · 1:1m
+                </span>
+              )}
             </div>
-            <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-300 tabular-nums">
+            <div className="mt-0.5 sm:mt-1 flex flex-wrap items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs text-slate-300 tabular-nums">
               <span className="inline-flex items-center gap-1 font-mono-hud font-semibold text-slate-100">
-                {isNight ? <Moon className="h-3.5 w-3.5 text-sky-400" /> : <Sun className="h-3.5 w-3.5 text-amber-400" />}
+                {isNight ? <Moon className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-sky-400" /> : <Sun className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-amber-400" />}
                 {hud.timePreset === 'ist_realtime' ? hud.istClockLabel : formatClock(hud.timeOfDayHours)}
               </span>
               <span aria-hidden="true" className="text-slate-600">·</span>
-              <span>{hud.istWeekday}</span>
-              <span aria-hidden="true" className="text-slate-600">·</span>
+              <span className="hidden sm:inline">{hud.istWeekday}</span>
+              <span aria-hidden="true" className="hidden sm:inline text-slate-600">·</span>
               <span>{hud.istDateLabel}</span>
               <span aria-hidden="true" className="text-slate-600">·</span>
               <span className="text-sky-300">{hud.clockModeLabel}</span>
             </div>
-            <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400 tabular-nums">
-              <span>{hud.timezoneLabel}</span>
-              <span aria-hidden="true" className="text-slate-600">·</span>
+            <div className="mt-0.5 sm:mt-1 flex flex-wrap items-center gap-1 sm:gap-1.5 text-[10px] sm:text-[11px] text-slate-400 tabular-nums">
+              <span className="hidden sm:inline">{hud.timezoneLabel}</span>
+              <span aria-hidden="true" className="hidden sm:inline text-slate-600">·</span>
               <span className="inline-flex items-center gap-1">
                 {hud.weather === 'thunderstorm' ? (
-                  <CloudLightning className="h-3.5 w-3.5 text-amber-300" />
+                  <CloudLightning className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-amber-300" />
                 ) : hud.weather === 'fog' ? (
-                  <CloudFog className="h-3.5 w-3.5 text-slate-300" />
+                  <CloudFog className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-slate-300" />
                 ) : hud.weather === 'monsoon' || hud.weather === 'light_rain' ? (
-                  <CloudRain className="h-3.5 w-3.5 text-sky-400" />
+                  <CloudRain className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-sky-400" />
+                ) : hud.weather === 'cloudy' || hud.weather === 'partly_cloudy' ? (
+                  <Cloud className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-slate-300" />
                 ) : null}
                 {weatherLabel(hud.weather)}
               </span>
@@ -246,10 +262,10 @@ export const GameHud: React.FC<GameHudProps> = ({
                 {hud.discoveredDistricts.length}/{hud.totalDistricts} {ui.zonesLabel}
               </span>
             </div>
-            <div className="mt-1 font-mono-hud text-[10px] text-slate-400 tabular-nums">
+            <div className="hidden sm:block mt-1 font-mono-hud text-[10px] text-slate-400 tabular-nums">
               Sunrise {hud.solarTimes.sunrise} · Sunset {hud.solarTimes.sunset} · Solar {hud.solarTimes.elevationDeg.toFixed(1)}°
             </div>
-            <div className="mt-0.5 font-mono-hud text-[10px] text-slate-400 tabular-nums">
+            <div className="mt-0.5 font-mono-hud text-[10px] text-slate-400 tabular-nums truncate">
               GPS {hud.playerLat.toFixed(4)}°N, {hud.playerLon.toFixed(4)}°E · UTM {hud.utmEasting}E {hud.utmNorthing}N
             </div>
           </div>
@@ -260,7 +276,11 @@ export const GameHud: React.FC<GameHudProps> = ({
               <div className="text-[11px] text-slate-400">
                 {hud.nearStation.kind === 'metro'
                   ? `Namma Metro · ${hud.nearStation.line?.toUpperCase()} Line · ${
-                      hud.nearStation.status === 'under_construction' ? 'Under Construction' : 'Operational'
+                      hud.nearStation.status === 'under_construction'
+                        ? 'Under Construction'
+                        : hud.nearStation.status === 'trials'
+                        ? 'Trials Only (No Boarding)'
+                        : 'Operational'
                     }`
                   : hud.nearStation.kind === 'rail'
                   ? 'Bengaluru Railway Terminal'
@@ -428,7 +448,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                   Interchange via {hud.metroJourney.interchangeStationName}
                 </p>
               )}
-              {(hud.canUseTvm || hud.canUseSmartCard || hud.canPassSecurity || hud.canScanExitGate) && (
+              {(hud.canUseTvm || hud.canUseSmartCard || hud.canPassSecurity || hud.canScanExitGate || (hud.canSwitchInterchange && onSwitchInterchange)) && (
                 <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5">
                   {hud.canUseTvm && (
                     <button
@@ -476,6 +496,18 @@ export const GameHud: React.FC<GameHudProps> = ({
                       className="rounded-md bg-sky-500 px-3 py-1 text-[11px] font-bold text-slate-950 hover:bg-sky-400 whitespace-nowrap"
                     >
                       Scan Exit Fare Gate [F]
+                    </button>
+                  )}
+                  {hud.canSwitchInterchange && onSwitchInterchange && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.currentTarget.blur();
+                        onSwitchInterchange();
+                      }}
+                      className="rounded-md bg-indigo-500 px-3 py-1 text-[11px] font-bold text-white hover:bg-indigo-400 whitespace-nowrap"
+                    >
+                      Switch Line at Interchange [F]
                     </button>
                   )}
                 </div>
@@ -691,14 +723,14 @@ export const GameHud: React.FC<GameHudProps> = ({
         </div>
 
         {/* Top-Right: Vitals & Action Buttons */}
-        <div className="pointer-events-auto flex flex-col items-end gap-2">
-          <div className="flex flex-wrap items-center justify-end gap-3 rounded-lg border border-slate-700/80 bg-slate-950/90 px-3.5 py-2">
-            <div className="text-right">
-              <div className="font-mono-hud text-base font-bold text-emerald-400">
+        <div className="pointer-events-auto flex flex-col items-stretch sm:items-end gap-1.5 sm:gap-2">
+          <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 sm:gap-3 rounded-lg border border-slate-700/80 bg-slate-950/90 px-2.5 py-1.5 sm:px-3.5 sm:py-2">
+            <div className="text-left sm:text-right">
+              <div className="font-mono-hud text-sm sm:text-base font-bold text-emerald-400">
                 ₹{hud.cash.toLocaleString('en-IN')}
               </div>
-              <div className="mt-1 flex items-center gap-2">
-                <div className="h-2 w-16 overflow-hidden rounded bg-slate-800" title={`Health ${hud.health}%`}>
+              <div className="mt-0.5 sm:mt-1 flex items-center gap-1.5 sm:gap-2">
+                <div className="h-1.5 sm:h-2 w-12 sm:w-16 overflow-hidden rounded bg-slate-800" title={`Health ${hud.health}%`}>
                   <div
                     className="h-full bg-emerald-500"
                     style={{ width: `${Math.max(0, Math.min(100, (hud.health / hud.maxHealth) * 100))}%` }}
@@ -706,14 +738,14 @@ export const GameHud: React.FC<GameHudProps> = ({
                 </div>
                 <div className="flex items-center gap-1" title={`Armor ${hud.armor}%`}>
                   <Shield className="h-3 w-3 text-sky-400" />
-                  <div className="h-2 w-12 overflow-hidden rounded bg-slate-800">
+                  <div className="h-1.5 sm:h-2 w-10 sm:w-12 overflow-hidden rounded bg-slate-800">
                     <div
                       className="h-full bg-sky-400"
                       style={{ width: `${Math.max(0, Math.min(100, (hud.armor / hud.maxArmor) * 100))}%` }}
                     />
                   </div>
                 </div>
-                <div className="h-2 w-12 overflow-hidden rounded bg-slate-800" title={`Stamina ${hud.stamina}%`}>
+                <div className="h-1.5 sm:h-2 w-10 sm:w-12 overflow-hidden rounded bg-slate-800" title={`Stamina ${hud.stamina}%`}>
                   <div
                     className="h-full bg-amber-400"
                     style={{ width: `${Math.max(0, Math.min(100, hud.stamina))}%` }}
@@ -722,30 +754,30 @@ export const GameHud: React.FC<GameHudProps> = ({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5 border-l border-slate-800 pl-3">
+            <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 sm:border-l sm:border-slate-800 sm:pl-3">
               <button
                 type="button"
                 onClick={onTogglePhone}
                 title="Open NammaOS Smartphone (Tab)"
-                className="flex h-9 items-center gap-1.5 rounded-md border border-emerald-500/40 bg-slate-900 px-2.5 text-xs font-medium text-emerald-300 hover:border-emerald-400 hover:text-white whitespace-nowrap"
+                className="flex h-7 sm:h-9 items-center gap-1 rounded-md border border-emerald-500/40 bg-slate-900 px-2 sm:px-2.5 text-[11px] sm:text-xs font-medium text-emerald-300 hover:border-emerald-400 hover:text-white whitespace-nowrap"
               >
                 <Smartphone className="h-3.5 w-3.5" />
-                {ui.phoneBtn}
+                <span className="hidden sm:inline">{ui.phoneBtn}</span>
               </button>
               <button
                 type="button"
                 onClick={onToggleRadioPanel}
                 title="Open Radio & Music Player (R)"
-                className="flex h-9 items-center gap-1.5 rounded-md border border-slate-700 bg-slate-900 px-2.5 text-xs font-medium text-slate-200 hover:border-amber-400 hover:text-white whitespace-nowrap"
+                className="flex h-7 sm:h-9 items-center gap-1 rounded-md border border-slate-700 bg-slate-900 px-2 sm:px-2.5 text-[11px] sm:text-xs font-medium text-slate-200 hover:border-amber-400 hover:text-white whitespace-nowrap"
               >
                 <Radio className={`h-3.5 w-3.5 ${hud.radioOn ? 'text-amber-400' : 'text-slate-500'}`} />
-                {ui.radioBtn}
+                <span className="hidden sm:inline">{ui.radioBtn}</span>
               </button>
               <button
                 type="button"
                 onClick={onCycleProtagonist}
                 title="Switch Protagonist (P)"
-                className="flex h-9 items-center gap-1.5 rounded-md border border-slate-700 bg-slate-900 px-2.5 text-xs font-medium text-slate-200 hover:border-amber-400 hover:text-white whitespace-nowrap"
+                className="hidden sm:flex h-9 items-center gap-1.5 rounded-md border border-slate-700 bg-slate-900 px-2.5 text-xs font-medium text-slate-200 hover:border-amber-400 hover:text-white whitespace-nowrap"
               >
                 <Users className="h-3.5 w-3.5 text-amber-400" />
                 {hud.protagonistName.split(' ')[0]} [P]
@@ -754,7 +786,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                 type="button"
                 onClick={onToggleStudio}
                 title="Character Cinematography Studio (U)"
-                className="flex h-9 items-center gap-1.5 rounded-md border border-slate-700 bg-slate-900 px-2.5 text-xs font-medium text-slate-200 hover:border-purple-400 hover:text-white whitespace-nowrap"
+                className="hidden sm:flex h-9 items-center gap-1.5 rounded-md border border-slate-700 bg-slate-900 px-2.5 text-xs font-medium text-slate-200 hover:border-purple-400 hover:text-white whitespace-nowrap"
               >
                 <Sparkles className="h-3.5 w-3.5 text-purple-400" />
                 {ui.studioBtn}
@@ -763,29 +795,33 @@ export const GameHud: React.FC<GameHudProps> = ({
                 type="button"
                 onClick={onCycleCamera}
                 title="Cycle Camera Mode (V)"
-                className="flex h-9 items-center gap-1.5 rounded-md border border-slate-700 bg-slate-900 px-2.5 text-xs font-medium text-slate-200 hover:border-sky-400 hover:text-white whitespace-nowrap"
+                className="flex h-7 sm:h-9 items-center gap-1 rounded-md border border-slate-700 bg-slate-900 px-2 sm:px-2.5 text-[11px] sm:text-xs font-medium text-slate-200 hover:border-sky-400 hover:text-white whitespace-nowrap"
               >
                 <Camera className="h-3.5 w-3.5 text-sky-400" />
-                {hud.cameraMode === 'cockpit'
-                  ? 'Cockpit'
-                  : hud.cameraMode === 'closeup'
-                  ? 'Face'
-                  : hud.cameraMode === 'cinematic'
-                  ? 'Cine'
-                  : 'Cam'}
+                <span className="hidden sm:inline">
+                  {hud.cameraMode === 'cockpit'
+                    ? 'Cockpit'
+                    : hud.cameraMode === 'closeup'
+                    ? 'Face'
+                    : hud.cameraMode === 'cinematic'
+                    ? 'Cine'
+                    : 'Cam'}
+                </span>
               </button>
               <button
                 type="button"
                 onClick={onOpenMap}
-                className="flex h-9 items-center gap-1.5 rounded-md border border-slate-700 bg-slate-900 px-2.5 text-xs font-medium text-slate-200 hover:border-amber-400 hover:text-white whitespace-nowrap"
+                title="Open City Map (M)"
+                className="flex h-7 sm:h-9 items-center gap-1 rounded-md border border-slate-700 bg-slate-900 px-2 sm:px-2.5 text-[11px] sm:text-xs font-medium text-slate-200 hover:border-amber-400 hover:text-white whitespace-nowrap"
               >
                 <MapIcon className="h-3.5 w-3.5 text-amber-400" />
-                {ui.mapBtn}
+                <span>{ui.mapBtn}</span>
               </button>
               <button
                 type="button"
                 onClick={() => onOpenMenu('garage')}
-                className="flex h-9 items-center gap-1.5 rounded-md border border-slate-700 bg-slate-900 px-2.5 text-xs font-medium text-slate-200 hover:border-cyan-400 hover:text-white whitespace-nowrap"
+                title="Garage"
+                className="hidden sm:flex h-9 items-center gap-1.5 rounded-md border border-slate-700 bg-slate-900 px-2.5 text-xs font-medium text-slate-200 hover:border-cyan-400 hover:text-white whitespace-nowrap"
               >
                 <Wrench className="h-3.5 w-3.5 text-cyan-400" />
                 {ui.garageBtn}
@@ -793,10 +829,11 @@ export const GameHud: React.FC<GameHudProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenMenu('missions')}
-                className="flex h-9 items-center gap-1.5 rounded-md border border-slate-700 bg-slate-900 px-2.5 text-xs font-medium text-slate-200 hover:border-slate-500 hover:text-white whitespace-nowrap"
+                title="Menu & Settings (Esc)"
+                className="flex h-7 sm:h-9 items-center gap-1 rounded-md border border-slate-700 bg-slate-900 px-2 sm:px-2.5 text-[11px] sm:text-xs font-medium text-slate-200 hover:border-slate-500 hover:text-white whitespace-nowrap"
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" />
-                {ui.menuBtn}
+                <span>{ui.menuBtn}</span>
               </button>
               <button
                 type="button"
@@ -805,7 +842,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                   onToggleShowcase();
                 }}
                 title="Live 3D City Showcase Tour (F8)"
-                className="flex h-9 items-center gap-1.5 rounded-md border border-slate-700 bg-slate-900 px-2.5 text-xs font-medium text-slate-200 hover:border-amber-400 hover:text-white whitespace-nowrap"
+                className="hidden md:flex h-9 items-center gap-1.5 rounded-md border border-slate-700 bg-slate-900 px-2.5 text-xs font-medium text-slate-200 hover:border-amber-400 hover:text-white whitespace-nowrap"
               >
                 <Film className="h-3.5 w-3.5 text-amber-400" />
                 Showcase [F8]
@@ -817,20 +854,21 @@ export const GameHud: React.FC<GameHudProps> = ({
                   onToggleDebug();
                 }}
                 title="Toggle Diagnostics Overlay (F3)"
-                className={`flex h-9 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium whitespace-nowrap ${
+                className={`flex h-7 sm:h-9 items-center gap-1 rounded-md border px-2 sm:px-2.5 text-[11px] sm:text-xs font-medium whitespace-nowrap ${
                   debugOpen
                     ? 'border-sky-400 bg-sky-500 text-slate-950 font-semibold'
                     : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-sky-400 hover:text-white'
                 }`}
               >
                 <Activity className="h-3.5 w-3.5" />
-                Debug [F3]
+                <span className="hidden sm:inline">Debug [F3]</span>
+                <span className="sm:hidden">F3</span>
               </button>
             </div>
           </div>
 
           {!hud.inVehicle ? (
-            <div className="flex items-center gap-1.5">
+            <div className="hidden sm:flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={onToggleCloseup}
@@ -880,12 +918,25 @@ export const GameHud: React.FC<GameHudProps> = ({
           )}
 
           {debugOpen && (
-            <div className="w-80 rounded-lg border border-slate-700 bg-slate-950/95 p-3 text-left font-mono-hud text-[11px] text-slate-200 tabular-nums shadow-xl">
+            <div className="w-full max-w-[calc(100vw-1rem)] sm:w-80 rounded-lg border border-slate-700 bg-slate-950/95 p-3 text-left font-mono-hud text-[11px] text-slate-200 tabular-nums shadow-xl">
               <div className="flex items-center justify-between border-b border-slate-800 pb-1.5">
                 <span className="font-semibold text-sky-400">Diagnostics Telemetry</span>
                 <span className="text-emerald-400">{hud.fps} FPS</span>
               </div>
               <div className="mt-1.5 space-y-1 text-[10px]">
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-400">World Mode</span>
+                  <span className="text-sky-300">
+                    {hud.debugTelemetry.worldMode === 'geo_1m' ? 'Geo 1:1m (EPSG:32643)' : 'Legacy 1:12.5'}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-400">Sector / Floating Origin</span>
+                  <span>
+                    {hud.debugTelemetry.sectorId} · ({hud.debugTelemetry.floatingOriginX.toFixed(0)},{' '}
+                    {hud.debugTelemetry.floatingOriginZ.toFixed(0)})
+                  </span>
+                </div>
                 <div className="flex justify-between gap-2">
                   <span className="text-slate-400">World XYZ</span>
                   <span>
@@ -911,7 +962,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                   </span>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <span className="text-slate-400">Camera Pos</span>
+                  <span className="text-slate-400">Camera Pos (Rel)</span>
                   <span>
                     {hud.debugTelemetry.cameraPos[0].toFixed(1)},{' '}
                     {hud.debugTelemetry.cameraPos[1].toFixed(1)},{' '}
@@ -919,10 +970,34 @@ export const GameHud: React.FC<GameHudProps> = ({
                   </span>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <span className="text-slate-400">Clock Mode</span>
+                  <span className="text-slate-400">WebGL Draw / Tris</span>
                   <span>
-                    {hud.clockModeLabel} · {hud.timezoneLabel}
+                    {hud.debugTelemetry.drawCalls} calls · {(hud.debugTelemetry.triangles / 1000).toFixed(1)}k tris
                   </span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-400">Memory / Heap</span>
+                  <span>
+                    {hud.debugTelemetry.geometries}G/{hud.debugTelemetry.textures}T ·{' '}
+                    {hud.debugTelemetry.jsHeapMB !== null ? `${hud.debugTelemetry.jsHeapMB.toFixed(1)} MB` : 'N/A'}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-400">City 1B / LOD</span>
+                  <span>
+                    {hud.debugTelemetry.loadedBuildingCount} Bldgs · {hud.debugTelemetry.visibleLandmarkCount} LM ·{' '}
+                    {hud.debugTelemetry.activeLodTierSummary}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-400">Sector Stream</span>
+                  <span>
+                    {hud.debugTelemetry.loadedSectorCount} sec · {hud.debugTelemetry.lastSectorLoadMs}ms
+                  </span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-400">Geo Data Source</span>
+                  <span className="truncate text-amber-300">{hud.debugTelemetry.geoDataSourceStatus}</span>
                 </div>
                 <div className="flex justify-between gap-2">
                   <span className="text-slate-400">World Partition</span>
@@ -951,20 +1026,20 @@ export const GameHud: React.FC<GameHudProps> = ({
       </div>
 
       {/* Bottom Row */}
-      <div className="flex items-end justify-between gap-4">
-        <div className="pointer-events-auto">
+      <div className="flex items-end justify-between gap-2 sm:gap-4">
+        <div className="pointer-events-auto shrink-0">
           <MinimapCanvas hud={hud} onOpenFullMap={onOpenMap} />
         </div>
 
-        <div className="flex max-w-xl flex-col items-center gap-2 text-center">
+        <div className="flex min-w-0 max-w-xl flex-col items-center gap-1.5 sm:gap-2 text-center">
           {hud.nearPrompt && (
-            <div className="rounded-md border border-amber-500/50 bg-slate-950/92 px-4 py-1.5 text-xs font-medium text-amber-300">
+            <div className="rounded-md border border-amber-500/50 bg-slate-950/92 px-3 py-1 sm:px-4 sm:py-1.5 text-[11px] sm:text-xs font-medium text-amber-300">
               {hud.nearPrompt}
             </div>
           )}
 
           {hud.npcSubtitle && (
-            <div className="rounded-lg border border-slate-700/80 bg-slate-950/92 px-4 py-2 text-xs text-slate-100">
+            <div className="rounded-lg border border-slate-700/80 bg-slate-950/92 px-3 py-1.5 sm:px-4 sm:py-2 text-[11px] sm:text-xs text-slate-100">
               <span className="font-semibold text-amber-400">{hud.npcSubtitle.speaker}</span>
               <span className="mx-1.5 text-slate-500">·</span>
               <span className="text-slate-400">{hud.npcSubtitle.language}:</span>{' '}
@@ -972,14 +1047,14 @@ export const GameHud: React.FC<GameHudProps> = ({
             </div>
           )}
 
-          <div className="rounded border border-slate-800/80 bg-slate-950/80 px-3 py-1 text-[11px] text-slate-400">
+          <div className="hidden sm:block rounded border border-slate-800/80 bg-slate-950/80 px-3 py-1 text-[11px] text-slate-400">
             {hud.inVehicle
               ? ui.phoneHint
               : `${ui.phoneHint} · G/RMB Attack · X Kick · Q Block · Z Dodge`}
           </div>
         </div>
 
-        <div className="pointer-events-auto min-w-[205px]">
+        <div className="pointer-events-auto min-w-0 sm:min-w-[205px] shrink-0">
           {hud.inVehicle ? (
             <div className="rounded-lg border border-slate-700/80 bg-slate-950/92 px-4 py-2.5 text-right">
               <div className="flex items-center justify-end gap-1.5 text-xs text-slate-400">

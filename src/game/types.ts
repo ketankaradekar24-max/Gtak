@@ -61,13 +61,27 @@ export type VehicleKind =
 
 export type WeatherMode =
   | 'clear'
+  | 'partly_cloudy'
   | 'cloudy'
   | 'light_rain'
   | 'monsoon'
   | 'thunderstorm'
   | 'fog';
 
-export type TimePreset = 'auto' | 'ist_realtime' | 'morning' | 'golden' | 'night';
+export type WorldMode = 'geo_1m' | 'legacy_compact';
+export type GeoZoneId = 'North' | 'Central' | 'East' | 'South' | 'West';
+export type VerificationStatus = 'VERIFIED' | 'UNVERIFIED';
+export type ObjectLifecycleStatus = 'BUILT' | 'PLANNED' | 'UNVERIFIED' | 'EXCLUDED';
+
+export type TimePreset =
+  | 'auto'
+  | 'ist_realtime'
+  | 'sunrise'
+  | 'morning'
+  | 'day'
+  | 'golden'
+  | 'sunset'
+  | 'night';
 export type WeaponKind = 'unarmed' | 'baton' | 'tactical' | 'emp';
 export type CameraMode = 'chase' | 'cockpit' | 'cinematic' | 'closeup';
 export type GraphicsQuality = 'low' | 'medium' | 'high' | 'ultra';
@@ -99,7 +113,7 @@ export type StudioPoseId =
 export type StudioLightingPreset = 'daylight' | 'golden_hour' | 'softbox' | 'night_neon';
 
 export type MetroLineId = 'purple' | 'green' | 'yellow' | 'pink' | 'blue';
-export type MetroStatus = 'operational' | 'under_construction';
+export type MetroStatus = 'operational' | 'partly_operational' | 'trials' | 'under_construction';
 export type TransportMode = 'walk' | 'drive' | 'auto' | 'bus' | 'metro' | 'rail';
 
 export type RadioCategoryId =
@@ -175,6 +189,9 @@ export interface MetroTicket {
   toName: string;
   line: MetroLineId;
   fare: number;
+  distanceKm?: number;
+  stopsCount?: number;
+  interchangeNames?: string[];
   qrCode: string;
   timestamp: string;
   used: boolean;
@@ -240,10 +257,29 @@ export interface MetroJourneyState {
   coachCount: number;
   activeCoachIndex: number;
   farePaid: number;
+  distanceKm?: number;
+  interchangeTargetLine?: MetroLineId | null;
+  interchangeTargetStationId?: string | null;
   announcement: string;
 }
 
+export interface LiveMetroTrainSnapshot {
+  id: string;
+  line: MetroLineId;
+  worldX: number;
+  worldZ: number;
+  yaw: number;
+  speedKmh: number;
+  isTrialRun: boolean;
+  stoppedAtStation: string | null;
+  nextStation: string;
+}
+
 export interface DebugTelemetry {
+  worldMode: WorldMode;
+  sectorId: string;
+  floatingOriginX: number;
+  floatingOriginZ: number;
   worldX: number;
   worldY: number;
   worldZ: number;
@@ -257,7 +293,18 @@ export interface DebugTelemetry {
   activeVehiclesCount: number;
   activeNpcsCount: number;
   policeCount: number;
+  drawCalls: number;
+  triangles: number;
+  geometries: number;
+  textures: number;
+  jsHeapMB: number | null;
   renderError: string | null;
+  loadedSectorCount: number;
+  loadedBuildingCount: number;
+  visibleLandmarkCount: number;
+  activeLodTierSummary: string;
+  geoDataSourceStatus: string;
+  lastSectorLoadMs: number;
 }
 
 export type NammaYatriStatus =
@@ -401,6 +448,8 @@ export interface MetroStationDef {
   lon: number;
   x: number;
   z: number;
+  geo1mX?: number;
+  geo1mZ?: number;
   interchangeWith?: MetroLineId[];
 }
 
@@ -493,6 +542,7 @@ export interface BuildingCollider {
   maxX: number;
   minZ: number;
   maxZ: number;
+  minY?: number;
   height: number;
   cx?: number;
   cz?: number;
@@ -673,13 +723,21 @@ export interface HudSnapshot {
   nearPassengerPrompt: string | null;
   canSitInTrain: boolean;
   canHoldRail: boolean;
+  canSwitchInterchange?: boolean;
+  liveMetroTrains?: LiveMetroTrainSnapshot[];
   cityShowcaseActive: boolean;
   cityShowcaseLabel: string | null;
   fps: number;
+  worldMode: WorldMode;
+  sectorId: string;
+  floatingOriginX: number;
+  floatingOriginZ: number;
+  geoZoneName: string;
   debugTelemetry: DebugTelemetry;
 }
 
 export interface GameSettings {
+  worldMode: WorldMode;
   timePreset: TimePreset;
   weather: WeatherMode;
   trafficDensity: 'low' | 'medium' | 'high';
@@ -688,4 +746,5 @@ export interface GameSettings {
   sfxOn: boolean;
   cameraSensitivity: number;
   language: LanguageId;
+  useLegacySky?: boolean;
 }

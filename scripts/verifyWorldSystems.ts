@@ -21,37 +21,79 @@ import {
   getActiveCoachIndex,
 } from '../src/game/metroTrain';
 import { getBengaluruSolarTimes, getIndiaStandardTime } from '../src/game/saveSystem';
+import {
+  VIDHANA_SOUDHA_ORIGIN_LAT,
+  VIDHANA_SOUDHA_ORIGIN_LON,
+  geo1mToLatLon,
+  getSectorCoords,
+  latLonToGeo1m,
+} from '../src/game/bengaluruGeo';
+import {
+  GEO_METRO_LINES,
+  GEO_NEIGHBOURHOODS,
+  GEO_REGISTRY,
+  GEO_ZONE_SUMMARIES,
+} from '../src/game/geoDatasets';
 
 // Minimal headless canvas/document shim for Three.js CanvasTexture in Node verification
 if (typeof globalThis.document === 'undefined') {
-  const createCtx = () => ({
+  const createCtx = (canvas: { width: number; height: number }) => ({
     fillStyle: '',
     strokeStyle: '',
     lineWidth: 1,
     font: '',
     textAlign: 'left',
     textBaseline: 'top',
+    globalAlpha: 1,
     fillRect: () => {},
+    clearRect: () => {},
     strokeRect: () => {},
     fillText: () => {},
+    strokeText: () => {},
     beginPath: () => {},
+    closePath: () => {},
     moveTo: () => {},
     lineTo: () => {},
+    quadraticCurveTo: () => {},
+    bezierCurveTo: () => {},
     arc: () => {},
+    arcTo: () => {},
+    ellipse: () => {},
+    rect: () => {},
     fill: () => {},
     stroke: () => {},
+    save: () => {},
+    restore: () => {},
+    translate: () => {},
+    rotate: () => {},
+    scale: () => {},
+    setLineDash: () => {},
+    drawImage: () => {},
+    getImageData: (_x: number, _y: number, w: number, h: number) => ({
+      data: new Uint8ClampedArray(Math.max(1, w) * Math.max(1, h) * 4),
+      width: w,
+      height: h,
+    }),
+    putImageData: () => {},
+    createImageData: (w: number, h: number) => ({
+      data: new Uint8ClampedArray(Math.max(1, w) * Math.max(1, h) * 4),
+      width: w,
+      height: h,
+    }),
     createLinearGradient: () => ({ addColorStop: () => {} }),
     createRadialGradient: () => ({ addColorStop: () => {} }),
+    measureText: () => ({ width: 20 }),
   });
 
   (globalThis as unknown as { document: unknown }).document = {
     createElement: (tag: string) => {
       if (tag === 'canvas') {
-        return {
+        const c = {
           width: 256,
           height: 256,
-          getContext: () => createCtx(),
+          getContext: () => createCtx(c),
         };
+        return c;
       }
       return {};
     },
@@ -64,7 +106,7 @@ function assert(cond: boolean, message: string): void {
   }
 }
 
-function runVerification(): void {
+async function runVerification(): Promise<void> {
   console.log('1. Verifying Asia/Kolkata (IST) clock & Bengaluru solar elevation math...');
   const ist = getIndiaStandardTime();
   assert(ist.timezoneLabel === 'Asia/Kolkata (IST)', `Expected Asia/Kolkata (IST), got ${ist.timezoneLabel}`);
@@ -202,11 +244,11 @@ function runVerification(): void {
 
   const boardTrigs = metro.triggers.filter((t) => t.id === 'board_train');
   assert(
-    boardTrigs.length === METRO_DOOR_X.length && boardTrigs.length === 10,
-    `Expected 10 board_train triggers matching 5-car METRO_DOOR_X, got ${boardTrigs.length}`
+    boardTrigs.length === METRO_DOOR_X.length && boardTrigs.length === 12,
+    `Expected 12 board_train triggers matching 6-car METRO_DOOR_X, got ${boardTrigs.length}`
   );
-  assert(metro.coachCount === 4, `Expected 4 walkable metro coaches, got ${metro.coachCount}`);
-  assert(metro.passengerCount === 18, `Expected 18 animated coach passengers, got ${metro.passengerCount}`);
+  assert(metro.coachCount === 6, `Expected 6 walkable metro coaches, got ${metro.coachCount}`);
+  assert(metro.passengerCount === 20, `Expected 20 animated coach passengers, got ${metro.passengerCount}`);
   assert(
     metro.triggers.some((t) => t.id === 'tvm_kiosk') &&
       metro.triggers.some((t) => t.id === 'smart_card_kiosk') &&
@@ -265,7 +307,127 @@ function runVerification(): void {
     );
   }
   console.log(`   OK: All ${Object.keys(interiors.pockets).length} interior pockets (incl. police_jail) have valid spawn & camera bounds.`);
+
+  console.log('6. Verifying Phase 1 EPSG:32643 1:1m projection, 88 neighbourhoods, Metro network, and Object Registry...');
+  const originProj = latLonToGeo1m(VIDHANA_SOUDHA_ORIGIN_LAT, VIDHANA_SOUDHA_ORIGIN_LON);
+  const originSec = getSectorCoords(originProj.x, originProj.z);
+  assert(
+    Math.hypot(originProj.x, originProj.z) < 0.01 && originSec.id === '0_0',
+    `Vidhana Soudha origin expected (0,0) sector 0_0, got (${originProj.x}, ${originProj.z}) sector ${originSec.id}`
+  );
+  assert(GEO_NEIGHBOURHOODS.length === 88, `Expected 88 neighbourhoods, got ${GEO_NEIGHBOURHOODS.length}`);
+  const zoneCounts = Object.fromEntries(GEO_ZONE_SUMMARIES.map((z) => [z.zone, z.total]));
+  assert(
+    zoneCounts.North === 15 &&
+      zoneCounts.Central === 23 &&
+      zoneCounts.East === 19 &&
+      zoneCounts.South === 18 &&
+      zoneCounts.West === 13,
+    `Unexpected zone breakdown: ${JSON.stringify(zoneCounts)}`
+  );
+  for (const nb of GEO_NEIGHBOURHOODS) {
+    const rt = geo1mToLatLon(nb.worldX, nb.worldZ);
+    const back = latLonToGeo1m(rt.lat, rt.lon);
+    const errMeters = Math.hypot(back.x - nb.worldX, back.z - nb.worldZ);
+    assert(errMeters < 0.05, `Round-trip EPSG:32643 error ${errMeters.toFixed(4)}m >= 0.05m for ${nb.name}`);
+  }
+  const pink = GEO_METRO_LINES.find((l) => l.id === 'pink');
+  const blue = GEO_METRO_LINES.find((l) => l.id === 'blue');
+  assert(
+    pink?.status === 'under_construction_unresolved',
+    `Expected Pink Line under_construction_unresolved, got ${pink?.status}`
+  );
+  assert(
+    blue?.status === 'planned_only' && blue.objectStatus === 'PLANNED',
+    `Expected Blue Line planned_only/PLANNED, got ${blue?.status}/${blue?.objectStatus}`
+  );
+  const regCounts = GEO_REGISTRY.counts;
+  assert(
+    regCounts.BUILT + regCounts.PLANNED + regCounts.UNVERIFIED + regCounts.EXCLUDED === regCounts.TOTAL,
+    `Object registry sum mismatch: ${JSON.stringify(regCounts)}`
+  );
+  console.log(
+    `   OK: 88 neighbourhoods (N:15 C:23 E:19 S:18 W:13), EPSG:32643 round-trip <0.05m, Metro statuses & ${regCounts.TOTAL} registry objects verified.`
+  );
+
+  console.log('7. Verifying Phase 1B 88 neighbourhood urban profiles, 31 landmarks & 5-zone sector generation...');
+  const {
+    CITY_1B_PROFILES,
+    CITY_1B_LANDMARKS,
+    CITY_1B_MANIFEST,
+    getLandmarksInSector,
+    getUrbanProfileAtPoint,
+  } = await import('../src/game/geo1mData');
+  const { createCityMaterialLibrary } = await import('../src/game/cityBuildings');
+  const { createSectorLocalRoadGridSpec } = await import('../src/game/geo1mRoads');
+  const { buildSectorBuildings } = await import('../src/game/geo1mBuildings');
+  const { createLandmarkMaterialLibrary, buildGeo1mLandmark } = await import('../src/game/geo1mLandmarks');
+  const { createProceduralTextures } = await import('../src/game/textures');
+  const { getGeo1mTerrainY } = await import('../src/game/geoDatasets');
+
+  assert(CITY_1B_PROFILES.length === 88, `Expected 88 City 1B profiles, got ${CITY_1B_PROFILES.length}`);
+  const profileZones: Record<string, number> = {};
+  const seenProfileIds = new Set<string>();
+  for (const p of CITY_1B_PROFILES) {
+    assert(!seenProfileIds.has(p.id), `Duplicate profile ID: ${p.id}`);
+    seenProfileIds.add(p.id);
+    assert(p.estimatedCoreBuildings > 0, `Profile ${p.id} has 0 estimatedCoreBuildings`);
+    profileZones[p.zone] = (profileZones[p.zone] || 0) + 1;
+  }
+  assert(
+    profileZones.North === 15 &&
+      profileZones.Central === 23 &&
+      profileZones.East === 19 &&
+      profileZones.South === 18 &&
+      profileZones.West === 13,
+    `Unexpected City 1B profile zone breakdown: ${JSON.stringify(profileZones)}`
+  );
+
+  assert(CITY_1B_LANDMARKS.length === 31, `Expected 31 City 1B landmarks, got ${CITY_1B_LANDMARKS.length}`);
+  const builtLandmarks = CITY_1B_LANDMARKS.filter((l) => l.status === 'BUILT');
+  assert(builtLandmarks.length === 31, `Expected 31 BUILT landmarks, got ${builtLandmarks.length}`);
+  assert(CITY_1B_MANIFEST.coverageRows.length === 88, 'Manifest coverageRows must equal 88');
+
+  const texBundle = createProceduralTextures(1);
+  const matLib = createCityMaterialLibrary(texBundle);
+  const lmMats = createLandmarkMaterialLibrary(texBundle);
+
+  // Sample all 5 zones (Central: 0_0, North: Yelahanka, East: Whitefield/ITPL, South: Electronic City, West: Kengeri)
+  const samplePoints = [
+    { label: 'Central (Vidhana Soudha)', x: 0, z: 0 },
+    { label: 'North (Yelahanka)', x: 672, z: -14863 },
+    { label: 'East (ITPL Whitefield)', x: 14790, z: -708 },
+    { label: 'South (Electronic City)', x: 7699, z: 14811 },
+    { label: 'West (Kengeri / RVCE)', x: -9456, z: 6592 },
+  ];
+
+  for (const sp of samplePoints) {
+    const sec = getSectorCoords(sp.x, sp.z);
+    const cx = (sec.sx + 0.5) * 1000;
+    const cz = (sec.sz + 0.5) * 1000;
+    const { profile, urbanDensityFactor } = getUrbanProfileAtPoint(cx, cz);
+    const grid = createSectorLocalRoadGridSpec(sec.sx, sec.sz, profile);
+    const nearG = new THREE.Group();
+    const midG = new THREE.Group();
+    const bRes = buildSectorBuildings(sec.sx, sec.sz, profile, urbanDensityFactor, grid, nearG, midG, matLib);
+    assert(bRes.buildingCount >= 12, `${sp.label} sector ${sec.id} produced too few buildings: ${bRes.buildingCount}`);
+    assert(bRes.colliders.length === bRes.buildingCount, `${sp.label} collider count mismatch`);
+
+    const lms = getLandmarksInSector(sec.sx, sec.sz);
+    for (const lm of lms) {
+      const lmRes = buildGeo1mLandmark(lm, lm.worldX - cx, lm.worldZ - cz, nearG, midG, lmMats);
+      assert(lmRes.colliders.length > 0, `Landmark ${lm.id} missing colliders`);
+      const groundY = getGeo1mTerrainY(lm.worldX, lm.worldZ);
+      assert(lmRes.colliders[0].height > groundY + 5, `Landmark ${lm.id} top collider height invalid`);
+    }
+    console.log(`     -> ${sp.label} [${sec.id}]: ${bRes.buildingCount} buildings, ${lms.length} landmarks, ${bRes.colliders.length} colliders`);
+  }
+
+  matLib.dispose();
+  lmMats.dispose();
+  texBundle.dispose();
+  console.log('   OK: Phase 1B 88 neighbourhoods, 31 landmarks, and 5-zone building/collider generation verified.');
   console.log('ALL WORLD SYSTEM CHECKS PASSED.');
 }
 
-runVerification();
+void runVerification();

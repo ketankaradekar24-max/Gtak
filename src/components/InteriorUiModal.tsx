@@ -14,10 +14,11 @@ import {
 } from 'lucide-react';
 import {
   GROCERY_ITEMS,
+  METRO_LINE_COLORS,
   METRO_STATIONS,
   TV_CHANNELS,
   WEAPONS_CATALOG,
-  computeBmrclMetroFare,
+  computeMetroRoute,
 } from '../game/bengaluruData';
 import { HudSnapshot, WeaponKind } from '../game/types';
 
@@ -69,14 +70,12 @@ export const InteriorUiModal: React.FC<InteriorUiModalProps> = ({
     tvmDestOverride && tvmDestOverride !== tvmFromId
       ? tvmDestOverride
       : operationalStations.find((s) => s.id !== tvmFromId)?.id || tvmFromId;
-  const tvmStopsEst = useMemo(() => {
-    const a = operationalStations.find((s) => s.id === tvmFromId);
-    const b = operationalStations.find((s) => s.id === tvmToId);
-    if (!a || !b) return 1;
-    if (a.line === b.line) return Math.max(1, Math.abs(a.order - b.order));
-    return Math.max(2, Math.round(Math.hypot(a.x - b.x, a.z - b.z) / 140));
-  }, [operationalStations, tvmFromId, tvmToId]);
-  const tvmEstimatedFare = computeBmrclMetroFare(tvmStopsEst, false);
+  const tvmRoute = useMemo(
+    () => computeMetroRoute(tvmFromId, tvmToId, METRO_STATIONS),
+    [tvmFromId, tvmToId]
+  );
+  const tvmEstimatedFare = tvmRoute?.fare ?? 20;
+  const tvmSmartCardFare = tvmRoute?.smartCardFare ?? 19;
 
   const basketSummary = useMemo(() => {
     let count = 0;
@@ -363,10 +362,10 @@ export const InteriorUiModal: React.FC<InteriorUiModalProps> = ({
                     BMRCL Self-Service QR Kiosk
                   </div>
                   <div className="text-[11px] text-slate-400">
-                    Select origin &amp; destination to issue an instant QR ticket for the concourse fare gates.
+                    Operational corridors: Purple, Green, Yellow &amp; Pink South Elevated · Blue Line in trial runs (no boarding).
                   </div>
                 </div>
-                <TrainFront className="h-6 w-6 text-purple-400" />
+                <TrainFront className="h-6 w-6 text-purple-400 shrink-0" />
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -402,29 +401,85 @@ export const InteriorUiModal: React.FC<InteriorUiModalProps> = ({
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950 p-4">
-                <div>
-                  <div className="text-[11px] text-slate-400">
-                    Estimated Distance: <span className="font-semibold text-white">{tvmStopsEst} stops</span>
+              <div className="rounded-xl border border-slate-800 bg-slate-950 p-4 space-y-3">
+                {tvmRoute ? (
+                  <div className="grid grid-cols-2 gap-2 border-b border-slate-800 pb-3 text-[11px] sm:grid-cols-4">
+                    <div>
+                      <div className="text-slate-400">Distance</div>
+                      <div className="font-mono font-bold tabular-nums text-white">
+                        {tvmRoute.distanceKm.toFixed(1)} km
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-slate-400">Stops</div>
+                      <div className="font-mono font-bold tabular-nums text-white">
+                        {tvmRoute.stops} stations
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-slate-400">Est. Time</div>
+                      <div className="font-mono font-bold tabular-nums text-sky-300">
+                        ~{tvmRoute.estimatedMin} min
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-slate-400">Lines</div>
+                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                        {tvmRoute.lines.map((ln) => (
+                          <span
+                            key={ln}
+                            className="inline-flex items-center gap-1 text-[10px] font-semibold capitalize text-slate-200"
+                          >
+                            <span
+                              className="inline-block h-2 w-2 rounded-full"
+                              style={{ backgroundColor: METRO_LINE_COLORS[ln] }}
+                            />
+                            {ln}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
                   </div>
-                  <div className="mt-0.5 font-mono-hud text-lg font-bold text-emerald-400">
-                    QR Ticket Fare: ₹{tvmEstimatedFare}
+                ) : (
+                  <div className="rounded border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-300">
+                    Selected stations are on disconnected operational corridors (Pink South Elevated opens separately while Pink North UG is under construction).
                   </div>
-                  <div className="text-[10px] text-slate-400">
-                    Cash: ₹{hud.cash.toLocaleString('en-IN')} · Bank: ₹{hud.bankBalance.toLocaleString('en-IN')}
+                )}
+
+                {tvmRoute && tvmRoute.interchanges.length > 0 && (
+                  <div className="text-[11px] text-sky-300">
+                    Interchange Hub{tvmRoute.interchanges.length > 1 ? 's' : ''}:{' '}
+                    <span className="font-semibold text-white">{tvmRoute.interchanges.join(' · ')}</span>
                   </div>
+                )}
+
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="flex items-baseline gap-3">
+                      <span className="font-mono text-lg font-bold tabular-nums text-emerald-400">
+                        QR: ₹{tvmEstimatedFare}
+                      </span>
+                      <span className="font-mono text-xs font-semibold tabular-nums text-sky-300">
+                        Smart Card: ₹{tvmSmartCardFare} (5% Off)
+                      </span>
+                    </div>
+                    <div className="text-[10px] text-slate-400 tabular-nums">
+                      Cash: ₹{hud.cash.toLocaleString('en-IN')} · Bank: ₹{hud.bankBalance.toLocaleString('en-IN')}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={!tvmRoute}
+                    onClick={() => {
+                      onBuyMetroTicket(tvmFromId, tvmToId);
+                      onClose();
+                    }}
+                    className="inline-flex items-center gap-2 rounded-lg bg-purple-500 px-4 py-2.5 text-xs font-bold text-white hover:bg-purple-400 disabled:opacity-40 whitespace-nowrap"
+                  >
+                    <QrCode className="h-4 w-4" />
+                    Issue QR Ticket (₹{tvmEstimatedFare})
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onBuyMetroTicket(tvmFromId, tvmToId);
-                    onClose();
-                  }}
-                  className="inline-flex items-center gap-2 rounded-lg bg-purple-500 px-4 py-2.5 text-xs font-bold text-white hover:bg-purple-400"
-                >
-                  <QrCode className="h-4 w-4" />
-                  Issue QR Ticket (₹{tvmEstimatedFare})
-                </button>
               </div>
             </div>
           )}

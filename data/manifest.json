@@ -1,0 +1,65 @@
+{
+  "schemaVersion": "1.0.0-phase1",
+  "generatedAt": "2026-11-23T09:45:00Z",
+  "crs": "EPSG:32643",
+  "worldScale": "1 unit = 1 metre",
+  "sectorSizeMeters": 1000,
+  "origin": {
+    "name": "Vidhana Soudha",
+    "lat": 12.9797,
+    "lon": 77.5907,
+    "utmEasting": 781048.55,
+    "utmNorthing": 1436318.68,
+    "worldX": 0,
+    "worldZ": 0,
+    "sectorX": 0,
+    "sectorZ": 0,
+    "sectorId": "0_0"
+  },
+  "attribution": "OpenStreetMap contributors (ODbL), BMRCL, South Western Railway, BBMP Civic Geography",
+  "datasets": [
+    {
+      "file": "boundary_bengaluru_urban.json",
+      "verificationStatus": "UNVERIFIED",
+      "sourceId": "osm:relation/2020589"
+    },
+    {
+      "file": "zones_neighbourhoods.json",
+      "count": 88,
+      "verified": 77
+    },
+    {
+      "file": "roads_corridors.json",
+      "count": 18,
+      "verificationStatus": "UNVERIFIED"
+    },
+    {
+      "file": "water_drainage.json",
+      "lakes": 9,
+      "channels": 3
+    },
+    {
+      "file": "parks_forests.json",
+      "count": 4
+    },
+    {
+      "file": "railways.json",
+      "stations": 8,
+      "corridors": 4
+    },
+    {
+      "file": "metro_network.json",
+      "lines": 5
+    },
+    {
+      "file": "object_registry.json",
+      "counts": {
+        "BUILT": 101,
+        "PLANNED": 1,
+        "UNVERIFIED": 36,
+        "EXCLUDED": 1,
+        "TOTAL": 139
+      }
+    }
+  ]
+}

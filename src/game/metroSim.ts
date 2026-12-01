@@ -24,7 +24,8 @@ export interface MetroInteriorTrigger {
     | 'leave_train'
     | 'train_seat'
     | 'hold_rail'
-    | 'talk_passenger';
+    | 'talk_passenger'
+    | 'interchange_transfer';
   label: string;
   x: number;
   y: number;
@@ -148,37 +149,37 @@ export function buildMetroInterior(scene: THREE.Scene, textures?: TextureBundle)
   });
 
   // ==========================================================
-  // 1. FULL-SCALE 5-CAR STATION SHELL
-  // X: [-48 .. +48], Z: [baseZ - 55 .. baseZ + 15.5], Y: [baseY .. baseY + 13.5]
+  // 1. FULL-SCALE 6-COACH (130.3m) STATION SHELL
+  // X: [-76 .. +76], Z: [baseZ - 55 .. baseZ + 15.5], Y: [baseY .. baseY + 13.5]
   // ==========================================================
-  const concourseFloor = new THREE.Mesh(new THREE.BoxGeometry(96, 0.5, 40), graniteMat);
+  const concourseFloor = new THREE.Mesh(new THREE.BoxGeometry(152, 0.5, 40), graniteMat);
   concourseFloor.position.set(baseX, baseY - 0.25, baseZ - 4);
   concourseFloor.receiveShadow = true;
   group.add(concourseFloor);
 
-  const backWall = new THREE.Mesh(new THREE.BoxGeometry(96, 13.5, 0.6), wallMat);
+  const backWall = new THREE.Mesh(new THREE.BoxGeometry(152, 13.5, 0.6), wallMat);
   backWall.position.set(baseX, baseY + 6.75, baseZ + 15.5);
   const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.6, 13.5, 72), wallMat);
-  leftWall.position.set(baseX - 48, baseY + 6.75, baseZ - 20);
+  leftWall.position.set(baseX - 76, baseY + 6.75, baseZ - 20);
   const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.6, 13.5, 72), wallMat);
-  rightWall.position.set(baseX + 48, baseY + 6.75, baseZ - 20);
-  const farTrackWall = new THREE.Mesh(new THREE.BoxGeometry(98, 13.5, 0.8), accentWallMat);
+  rightWall.position.set(baseX + 76, baseY + 6.75, baseZ - 20);
+  const farTrackWall = new THREE.Mesh(new THREE.BoxGeometry(154, 13.5, 0.8), accentWallMat);
   farTrackWall.position.set(baseX, baseY + 6.75, baseZ - 55);
-  const ceiling = new THREE.Mesh(new THREE.BoxGeometry(97, 0.6, 72), roofMat);
+  const ceiling = new THREE.Mesh(new THREE.BoxGeometry(153, 0.6, 72), roofMat);
   ceiling.position.set(baseX, baseY + 13.5, baseZ - 20);
   group.add(backWall, leftWall, rightWall, farTrackWall, ceiling);
 
   // Elevated skylight ribs vs underground vault light panels
   const skyCanopyPanels: THREE.Mesh[] = [];
   for (let i = 0; i < 4; i++) {
-    const panel = new THREE.Mesh(new THREE.BoxGeometry(84, 0.18, 8.5), canopySkyMat);
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(136, 0.18, 8.5), canopySkyMat);
     panel.position.set(baseX, baseY + 13.12, baseZ - 3 - i * 13.5);
     group.add(panel);
     skyCanopyPanels.push(panel);
   }
 
-  // Structural BMRCL Columns along concourse & 5-car platform
-  for (const cx of [-38, -22, 22, 38]) {
+  // Structural BMRCL Columns along concourse & 6-coach platform
+  for (const cx of [-62, -38, -22, 22, 38, 62]) {
     for (const cz of [baseZ + 8, baseZ - 3, baseZ - 26, baseZ - 38]) {
       const col = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.5, 13.2, 12), accentWallMat);
       col.position.set(cx, baseY + 6.6, cz);
@@ -188,12 +189,12 @@ export function buildMetroInterior(scene: THREE.Scene, textures?: TextureBundle)
     }
   }
 
-  // Outer room perimeter colliders (doors open cleanly along 10 METRO_DOOR_X portals)
+  // Outer room perimeter colliders (doors open cleanly along 12 METRO_DOOR_X portals)
   colliders.push(
-    { minX: baseX - 48.5, maxX: baseX + 48.5, minZ: baseZ + 14.9, maxZ: baseZ + 16.2, height: baseY + 15 },
-    { minX: baseX - 48.5, maxX: baseX - 47.3, minZ: baseZ - 55, maxZ: baseZ + 16.2, height: baseY + 15 },
-    { minX: baseX + 47.3, maxX: baseX + 48.5, minZ: baseZ - 55, maxZ: baseZ + 16.2, height: baseY + 15 },
-    { minX: baseX - 48.5, maxX: baseX + 48.5, minZ: baseZ - 46.6, maxZ: baseZ - 45.8, height: baseY + 15 }
+    { minX: baseX - 76.5, maxX: baseX + 76.5, minZ: baseZ + 14.9, maxZ: baseZ + 16.2, height: baseY + 15 },
+    { minX: baseX - 76.5, maxX: baseX - 75.3, minZ: baseZ - 55, maxZ: baseZ + 16.2, height: baseY + 15 },
+    { minX: baseX + 75.3, maxX: baseX + 76.5, minZ: baseZ - 55, maxZ: baseZ + 16.2, height: baseY + 15 },
+    { minX: baseX - 76.5, maxX: baseX + 76.5, minZ: baseZ - 46.6, maxZ: baseZ - 45.8, height: baseY + 15 }
   );
 
   // Bilingual Station Branding Board CanvasTexture
@@ -336,15 +337,15 @@ export function buildMetroInterior(scene: THREE.Scene, textures?: TextureBundle)
       gateBars.push(flap);
     }
   }
-  // Side glass barriers keeping paid concourse separate across the 96m width
-  const leftGateGlass = new THREE.Mesh(new THREE.BoxGeometry(40, 2.1, 0.18), glassMat);
-  leftGateGlass.position.set(baseX - 27, baseY + 1.05, baseZ - 5.2);
-  const rightGateGlass = new THREE.Mesh(new THREE.BoxGeometry(38, 2.1, 0.18), glassMat);
-  rightGateGlass.position.set(baseX + 28, baseY + 1.05, baseZ - 5.2);
+  // Side glass barriers keeping paid concourse separate across the 152m width
+  const leftGateGlass = new THREE.Mesh(new THREE.BoxGeometry(68, 2.1, 0.18), glassMat);
+  leftGateGlass.position.set(baseX - 41, baseY + 1.05, baseZ - 5.2);
+  const rightGateGlass = new THREE.Mesh(new THREE.BoxGeometry(66, 2.1, 0.18), glassMat);
+  rightGateGlass.position.set(baseX + 42, baseY + 1.05, baseZ - 5.2);
   group.add(leftGateGlass, rightGateGlass);
   colliders.push(
-    { minX: baseX - 47.5, maxX: baseX - 6.8, minZ: baseZ - 5.5, maxZ: baseZ - 4.9, height: baseY + 3 },
-    { minX: baseX + 8.8, maxX: baseX + 47.5, minZ: baseZ - 5.5, maxZ: baseZ - 4.9, height: baseY + 3 }
+    { minX: baseX - 75.5, maxX: baseX - 6.8, minZ: baseZ - 5.5, maxZ: baseZ - 4.9, height: baseY + 3 },
+    { minX: baseX + 8.8, maxX: baseX + 75.5, minZ: baseZ - 5.5, maxZ: baseZ - 4.9, height: baseY + 3 }
   );
 
   // ==========================================================
@@ -452,43 +453,55 @@ export function buildMetroInterior(scene: THREE.Scene, textures?: TextureBundle)
   group.add(elevatorCab);
 
   // ==========================================================
-  // 4. FULL-LENGTH 5-CAR PLATFORM LEVEL (platY = baseY + 4.8, Z: baseZ - 24 .. baseZ - 45)
+  // 4. FULL-LENGTH 6-COACH (152m) PLATFORM LEVEL (platY = baseY + 4.8, Z: baseZ - 24 .. baseZ - 45)
   // ==========================================================
-  const platDeck = new THREE.Mesh(new THREE.BoxGeometry(96, 0.6, 22), platTileMat);
+  const platDeck = new THREE.Mesh(new THREE.BoxGeometry(152, 0.6, 22), platTileMat);
   platDeck.position.set(baseX, platY - 0.3, baseZ - 35);
   platDeck.receiveShadow = true;
   group.add(platDeck);
 
-  // Platform corridor bridge connecting escalator/stairs/elevator to platform edge cleanly
-  const platBridgeL = new THREE.Mesh(new THREE.BoxGeometry(36, 0.4, 8), platTileMat);
-  platBridgeL.position.set(baseX - 30, platY - 0.2, baseZ - 21);
-  const platBridgeR = new THREE.Mesh(new THREE.BoxGeometry(31, 0.4, 15), platTileMat);
-  platBridgeR.position.set(baseX + 32, platY - 0.2, baseZ - 17);
+  // Platform corridor bridges connecting escalator/stairs/elevator to platform edge cleanly
+  const platBridgeL = new THREE.Mesh(new THREE.BoxGeometry(64, 0.4, 8), platTileMat);
+  platBridgeL.position.set(baseX - 44, platY - 0.2, baseZ - 21);
+  const platBridgeR = new THREE.Mesh(new THREE.BoxGeometry(59, 0.4, 15), platTileMat);
+  platBridgeR.position.set(baseX + 46, platY - 0.2, baseZ - 17);
   const platElevApron = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.4, 14), platTileMat);
   platElevApron.position.set(elevX, platY - 0.2, baseZ - 17);
   group.add(platBridgeL, platBridgeR, platElevApron);
 
-  // Yellow Tactile Strip & Aligned Platform Screen Safety Doors (10 exact portals matching METRO_DOOR_X)
-  const tactileStrip = new THREE.Mesh(new THREE.BoxGeometry(94, 0.05, 0.78), yellowTactileMat);
+  // Interchange Transfer Skybridge Arch on Platform West Wing (visible at Interchange Hubs)
+  const interchangeArchGroup = new THREE.Group();
+  const icArchL = new THREE.Mesh(new THREE.BoxGeometry(0.5, 4.0, 0.5), steelMat);
+  icArchL.position.set(baseX - 40.5, platY + 2.0, baseZ - 31.8);
+  const icArchR = icArchL.clone();
+  icArchR.position.x = baseX - 35.5;
+  const icBanner = new THREE.Mesh(
+    new THREE.BoxGeometry(5.6, 1.15, 0.35),
+    new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x0284c7, emissiveIntensity: 0.65 })
+  );
+  icBanner.position.set(baseX - 38.0, platY + 3.65, baseZ - 31.8);
+  const icPad = new THREE.Mesh(
+    new THREE.BoxGeometry(4.6, 0.08, 4.6),
+    new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.25 })
+  );
+  icPad.position.set(baseX - 38.0, platY + 0.04, baseZ - 31.8);
+  interchangeArchGroup.add(icArchL, icArchR, icBanner, icPad);
+  interchangeArchGroup.visible = false;
+  group.add(interchangeArchGroup);
+
+  // Yellow Tactile Strip & Aligned Platform Screen Safety Doors (12 exact portals matching METRO_DOOR_X)
+  const tactileStrip = new THREE.Mesh(new THREE.BoxGeometry(148, 0.05, 0.78), yellowTactileMat);
   tactileStrip.position.set(baseX, platY + 0.025, baseZ - 44.1);
   group.add(tactileStrip);
 
   const psdLeftDoors: THREE.Mesh[] = [];
   const psdRightDoors: THREE.Mesh[] = [];
-  const doorPortalHalf = 1.15;
-  const fixedRanges: Array<[number, number]> = [
-    [-47.2, METRO_DOOR_X[0] - doorPortalHalf],
-    [METRO_DOOR_X[0] + doorPortalHalf, METRO_DOOR_X[1] - doorPortalHalf],
-    [METRO_DOOR_X[1] + doorPortalHalf, METRO_DOOR_X[2] - doorPortalHalf],
-    [METRO_DOOR_X[2] + doorPortalHalf, METRO_DOOR_X[3] - doorPortalHalf],
-    [METRO_DOOR_X[3] + doorPortalHalf, METRO_DOOR_X[4] - doorPortalHalf],
-    [METRO_DOOR_X[4] + doorPortalHalf, METRO_DOOR_X[5] - doorPortalHalf],
-    [METRO_DOOR_X[5] + doorPortalHalf, METRO_DOOR_X[6] - doorPortalHalf],
-    [METRO_DOOR_X[6] + doorPortalHalf, METRO_DOOR_X[7] - doorPortalHalf],
-    [METRO_DOOR_X[7] + doorPortalHalf, METRO_DOOR_X[8] - doorPortalHalf],
-    [METRO_DOOR_X[8] + doorPortalHalf, METRO_DOOR_X[9] - doorPortalHalf],
-    [METRO_DOOR_X[9] + doorPortalHalf, 47.2],
-  ];
+  const doorPortalHalf = 1.05;
+  const fixedRanges: Array<[number, number]> = [[-74.5, METRO_DOOR_X[0] - doorPortalHalf]];
+  for (let dIdx = 0; dIdx < METRO_DOOR_X.length - 1; dIdx++) {
+    fixedRanges.push([METRO_DOOR_X[dIdx] + doorPortalHalf, METRO_DOOR_X[dIdx + 1] - doorPortalHalf]);
+  }
+  fixedRanges.push([METRO_DOOR_X[METRO_DOOR_X.length - 1] + doorPortalHalf, 74.5]);
   fixedRanges.forEach(([x0, x1]) => {
     const w = x1 - x0;
     const cx = (x0 + x1) * 0.5;
@@ -508,19 +521,19 @@ export function buildMetroInterior(scene: THREE.Scene, textures?: TextureBundle)
   });
 
   METRO_DOOR_X.forEach((dx) => {
-    const psdL = new THREE.Mesh(new THREE.BoxGeometry(1.08, 1.32, 0.1), glassMat);
-    psdL.position.set(dx - 0.55, platY + 0.67, baseZ - 45.18);
-    psdL.userData.baseX = dx - 0.55;
-    const psdR = new THREE.Mesh(new THREE.BoxGeometry(1.08, 1.32, 0.1), glassMat);
-    psdR.position.set(dx + 0.55, platY + 0.67, baseZ - 45.18);
-    psdR.userData.baseX = dx + 0.55;
+    const psdL = new THREE.Mesh(new THREE.BoxGeometry(1.02, 1.32, 0.1), glassMat);
+    psdL.position.set(dx - 0.52, platY + 0.67, baseZ - 45.18);
+    psdL.userData.baseX = dx - 0.52;
+    const psdR = new THREE.Mesh(new THREE.BoxGeometry(1.02, 1.32, 0.1), glassMat);
+    psdR.position.set(dx + 0.52, platY + 0.67, baseZ - 45.18);
+    psdR.userData.baseX = dx + 0.52;
     group.add(psdL, psdR);
     psdLeftDoors.push(psdL);
     psdRightDoors.push(psdR);
   });
 
-  // Platform Waiting Benches & Route Signboards
-  [-24, -10, 10, 24].forEach((bx) => {
+  // Platform Waiting Benches & Route Signboards across 140m platform
+  [-52, -24, -10, 10, 24, 52].forEach((bx) => {
     const pBench = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.55, 0.9), steelMat);
     pBench.position.set(bx, platY + 0.28, baseZ - 32);
     const pBoard = new THREE.Mesh(new THREE.BoxGeometry(4.6, 1.3, 0.2), signMat);
@@ -544,18 +557,18 @@ export function buildMetroInterior(scene: THREE.Scene, textures?: TextureBundle)
   ledBoard.position.set(baseX, platY + 4.4, baseZ - 36);
   group.add(ledBoard);
 
-  // Track Bed & Dual Steel Rails below platform edge
-  const trackBed = new THREE.Mesh(new THREE.BoxGeometry(104, 0.45, 9), roofMat);
+  // Track Bed & Dual 1,435mm Steel Rails below platform edge
+  const trackBed = new THREE.Mesh(new THREE.BoxGeometry(156, 0.45, 9), roofMat);
   trackBed.position.set(baseX, platY - 1.35, baseZ - 49.5);
   group.add(trackBed);
-  [-47.2, -50.2].forEach((rz) => {
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(104, 0.14, 0.12), steelMat);
+  [-47.48, -48.92].forEach((rz) => {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(156, 0.14, 0.12), steelMat);
     rail.position.set(baseX, platY - 1.05, baseZ + rz);
     group.add(rail);
   });
 
   // ==========================================================
-  // 5. DETAILED 5-CAR ARTICULATED NAMMA METRO TRAIN ON PLATFORM TRACK
+  // 5. DETAILED 6-COACH (130.3m) ARTICULATED NAMMA METRO TRAIN ON PLATFORM TRACK
   // ==========================================================
   const platformTrainHandles = buildDetailedPlatformTrain(steelMat, darkMetalMat, glassMat);
   platformTrainHandles.group.position.set(baseX, platY - 1.05, baseZ - 48.2);
@@ -647,6 +660,7 @@ export function buildMetroInterior(scene: THREE.Scene, textures?: TextureBundle)
       })
     ),
     { id: 'exit_station', label: 'Exit to Bengaluru Street [F]', x: baseX, y: baseY, z: baseZ + 13.8, radius: 3.4 },
+    { id: 'interchange_transfer', label: 'Switch Line at Interchange [F]', x: baseX - 38.0, y: platY, z: baseZ - 31.8, radius: 3.4 },
     ...coach.triggers,
   ];
 
@@ -657,13 +671,13 @@ export function buildMetroInterior(scene: THREE.Scene, textures?: TextureBundle)
         maxX: trainX + 1.88,
         minY: trainY + 0.55,
         maxY: trainY + 2.95,
-        minZ: trainZ - 25.8,
-        maxZ: trainZ + 43.8,
+        minZ: trainZ - 52.8,
+        maxZ: trainZ + 52.8,
       };
     }
     return {
-      minX: baseX - 46.8,
-      maxX: baseX + 46.8,
+      minX: baseX - 74.5,
+      maxX: baseX + 74.5,
       minY: baseY + 0.55,
       maxY: baseY + 12.6,
       minZ: baseZ - 45.2,
@@ -723,6 +737,7 @@ export function buildMetroInterior(scene: THREE.Scene, textures?: TextureBundle)
     lineAccentMat.color.setHex(hex);
     lineAccentMat.emissive.setHex(hex);
     platformTrainHandles.stripeMat.color.setHex(hex);
+    interchangeArchGroup.visible = isInterchange;
 
     // Distinct architectural tone between elevated sunlit viaduct stations vs underground stations
     if (elevated) {

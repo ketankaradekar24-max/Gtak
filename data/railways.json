@@ -1,0 +1,437 @@
+{
+  "schemaVersion": "1.0.0-phase1",
+  "generatedAt": "2026-11-23T09:45:00Z",
+  "crs": "EPSG:32643",
+  "licence": "OpenStreetMap contributors (ODbL) / South Western Railway",
+  "stations": [
+    {
+      "id": "sbc_ksr",
+      "name": "KSR Bengaluru City Junction (SBC)",
+      "lat": 12.9781,
+      "lon": 77.5698,
+      "sourceId": "swr:SBC",
+      "verificationStatus": "VERIFIED",
+      "utmEasting": 778781.644,
+      "utmNorthing": 1436118.618,
+      "worldX": -2266.905,
+      "worldZ": 200.062,
+      "sectorX": -3,
+      "sectorZ": 0,
+      "sectorId": "-3_0",
+      "objectStatus": "BUILT"
+    },
+    {
+      "id": "ypr",
+      "name": "Yesvantpur Junction (YPR)",
+      "lat": 13.0235,
+      "lon": 77.5504,
+      "sourceId": "swr:YPR",
+      "verificationStatus": "VERIFIED",
+      "utmEasting": 776625.441,
+      "utmNorthing": 1441122.591,
+      "worldX": -4423.109,
+      "worldZ": -4803.911,
+      "sectorX": -5,
+      "sectorZ": -5,
+      "sectorId": "-5_-5",
+      "objectStatus": "BUILT"
+    },
+    {
+      "id": "bnc",
+      "name": "Bengaluru Cantonment (BNC)",
+      "lat": 12.9937,
+      "lon": 77.598,
+      "sourceId": "mapcarta:BNC",
+      "verificationStatus": "VERIFIED",
+      "utmEasting": 781825.169,
+      "utmNorthing": 1437876.392,
+      "worldX": 776.62,
+      "worldZ": -1557.712,
+      "sectorX": 0,
+      "sectorZ": -2,
+      "sectorId": "0_-2",
+      "objectStatus": "BUILT"
+    },
+    {
+      "id": "byp_smvt",
+      "name": "Baiyappanahalli / SMVT Bengaluru",
+      "lat": 12.9958,
+      "lon": 77.654,
+      "sourceId": "swr:SMVB",
+      "verificationStatus": "VERIFIED",
+      "utmEasting": 787901.392,
+      "utmNorthing": 1438171.534,
+      "worldX": 6852.843,
+      "worldZ": -1852.854,
+      "sectorX": 6,
+      "sectorZ": -2,
+      "sectorId": "6_-2",
+      "objectStatus": "BUILT"
+    },
+    {
+      "id": "kjm",
+      "name": "Krishnarajapuram (KJM)",
+      "lat": 13.0012,
+      "lon": 77.6961,
+      "sourceId": "swr:KJM",
+      "verificationStatus": "VERIFIED",
+      "utmEasting": 792465.025,
+      "utmNorthing": 1438817.316,
+      "worldX": 11416.476,
+      "worldZ": -2498.636,
+      "sectorX": 11,
+      "sectorZ": -3,
+      "sectorId": "11_-3",
+      "objectStatus": "BUILT"
+    },
+    {
+      "id": "wfd",
+      "name": "Whitefield Railway Station (WFD)",
+      "lat": 12.9964,
+      "lon": 77.7555,
+      "sourceId": "swr:WFD",
+      "verificationStatus": "VERIFIED",
+      "utmEasting": 798918.765,
+      "utmNorthing": 1438355.011,
+      "worldX": 17870.215,
+      "worldZ": -2036.331,
+      "sectorX": 17,
+      "sectorZ": -3,
+      "sectorId": "17_-3",
+      "objectStatus": "BUILT"
+    },
+    {
+      "id": "ynk",
+      "name": "Yelahanka Junction (YNK)",
+      "lat": 13.1008,
+      "lon": 77.6015,
+      "sourceId": "swr:YNK",
+      "verificationStatus": "VERIFIED",
+      "utmEasting": 782083.476,
+      "utmNorthing": 1449735.145,
+      "worldX": 1034.926,
+      "worldZ": -13416.465,
+      "sectorX": 1,
+      "sectorZ": -14,
+      "sectorId": "1_-14",
+      "objectStatus": "BUILT"
+    },
+    {
+      "id": "kgi",
+      "name": "Kengeri Railway Station (KGI)",
+      "lat": 12.9082,
+      "lon": 77.484,
+      "sourceId": "swr:KGI",
+      "verificationStatus": "VERIFIED",
+      "utmEasting": 769543.537,
+      "utmNorthing": 1428289.785,
+      "worldX": -11505.013,
+      "worldZ": 8028.895,
+      "sectorX": -12,
+      "sectorZ": 8,
+      "sectorId": "-12_8",
+      "objectStatus": "BUILT"
+    }
+  ],
+  "corridors": [
+    {
+      "id": "rail_sbc_wfd",
+      "name": "Bengaluru City – Cantonment – KR Puram – Whitefield Main Line",
+      "sourceId": "osm:rail/sbc_wfd_unqueried",
+      "verificationStatus": "UNVERIFIED",
+      "coords": [
+        [
+          12.9781,
+          77.5698
+        ],
+        [
+          12.9937,
+          77.598
+        ],
+        [
+          12.9958,
+          77.654
+        ],
+        [
+          13.0012,
+          77.6961
+        ],
+        [
+          12.9964,
+          77.7555
+        ]
+      ],
+      "objectStatus": "UNVERIFIED",
+      "points": [
+        {
+          "lat": 12.9781,
+          "lon": 77.5698,
+          "utmEasting": 778781.644,
+          "utmNorthing": 1436118.618,
+          "worldX": -2266.905,
+          "worldZ": 200.062,
+          "sectorX": -3,
+          "sectorZ": 0,
+          "sectorId": "-3_0"
+        },
+        {
+          "lat": 12.9937,
+          "lon": 77.598,
+          "utmEasting": 781825.169,
+          "utmNorthing": 1437876.392,
+          "worldX": 776.62,
+          "worldZ": -1557.712,
+          "sectorX": 0,
+          "sectorZ": -2,
+          "sectorId": "0_-2"
+        },
+        {
+          "lat": 12.9958,
+          "lon": 77.654,
+          "utmEasting": 787901.392,
+          "utmNorthing": 1438171.534,
+          "worldX": 6852.843,
+          "worldZ": -1852.854,
+          "sectorX": 6,
+          "sectorZ": -2,
+          "sectorId": "6_-2"
+        },
+        {
+          "lat": 13.0012,
+          "lon": 77.6961,
+          "utmEasting": 792465.025,
+          "utmNorthing": 1438817.316,
+          "worldX": 11416.476,
+          "worldZ": -2498.636,
+          "sectorX": 11,
+          "sectorZ": -3,
+          "sectorId": "11_-3"
+        },
+        {
+          "lat": 12.9964,
+          "lon": 77.7555,
+          "utmEasting": 798918.765,
+          "utmNorthing": 1438355.011,
+          "worldX": 17870.215,
+          "worldZ": -2036.331,
+          "sectorX": 17,
+          "sectorZ": -3,
+          "sectorId": "17_-3"
+        }
+      ]
+    },
+    {
+      "id": "rail_sbc_ypr_ynk",
+      "name": "Bengaluru City – Yesvantpur – Yelahanka – Doddajala Line",
+      "sourceId": "osm:rail/sbc_ynk_unqueried",
+      "verificationStatus": "UNVERIFIED",
+      "coords": [
+        [
+          12.9781,
+          77.5698
+        ],
+        [
+          13.0235,
+          77.5504
+        ],
+        [
+          13.1008,
+          77.6015
+        ],
+        [
+          13.1822,
+          77.6416
+        ]
+      ],
+      "objectStatus": "UNVERIFIED",
+      "points": [
+        {
+          "lat": 12.9781,
+          "lon": 77.5698,
+          "utmEasting": 778781.644,
+          "utmNorthing": 1436118.618,
+          "worldX": -2266.905,
+          "worldZ": 200.062,
+          "sectorX": -3,
+          "sectorZ": 0,
+          "sectorId": "-3_0"
+        },
+        {
+          "lat": 13.0235,
+          "lon": 77.5504,
+          "utmEasting": 776625.441,
+          "utmNorthing": 1441122.591,
+          "worldX": -4423.109,
+          "worldZ": -4803.911,
+          "sectorX": -5,
+          "sectorZ": -5,
+          "sectorId": "-5_-5"
+        },
+        {
+          "lat": 13.1008,
+          "lon": 77.6015,
+          "utmEasting": 782083.476,
+          "utmNorthing": 1449735.145,
+          "worldX": 1034.926,
+          "worldZ": -13416.465,
+          "sectorX": 1,
+          "sectorZ": -14,
+          "sectorId": "1_-14"
+        },
+        {
+          "lat": 13.1822,
+          "lon": 77.6416,
+          "utmEasting": 786339.808,
+          "utmNorthing": 1458790.76,
+          "worldX": 5291.259,
+          "worldZ": -22472.08,
+          "sectorX": 5,
+          "sectorZ": -23,
+          "sectorId": "5_-23"
+        }
+      ]
+    },
+    {
+      "id": "rail_sbc_kgi",
+      "name": "Bengaluru City – Kengeri – Mysuru Line",
+      "sourceId": "osm:rail/sbc_kgi_unqueried",
+      "verificationStatus": "UNVERIFIED",
+      "coords": [
+        [
+          12.9781,
+          77.5698
+        ],
+        [
+          12.95,
+          77.532
+        ],
+        [
+          12.9082,
+          77.484
+        ],
+        [
+          12.8799,
+          77.4465
+        ]
+      ],
+      "objectStatus": "UNVERIFIED",
+      "points": [
+        {
+          "lat": 12.9781,
+          "lon": 77.5698,
+          "utmEasting": 778781.644,
+          "utmNorthing": 1436118.618,
+          "worldX": -2266.905,
+          "worldZ": 200.062,
+          "sectorX": -3,
+          "sectorZ": 0,
+          "sectorId": "-3_0"
+        },
+        {
+          "lat": 12.95,
+          "lon": 77.532,
+          "utmEasting": 774709.376,
+          "utmNorthing": 1432967.351,
+          "worldX": -6339.173,
+          "worldZ": 3351.329,
+          "sectorX": -7,
+          "sectorZ": 3,
+          "sectorId": "-7_3"
+        },
+        {
+          "lat": 12.9082,
+          "lon": 77.484,
+          "utmEasting": 769543.537,
+          "utmNorthing": 1428289.785,
+          "worldX": -11505.013,
+          "worldZ": 8028.895,
+          "sectorX": -12,
+          "sectorZ": 8,
+          "sectorId": "-12_8"
+        },
+        {
+          "lat": 12.8799,
+          "lon": 77.4465,
+          "utmEasting": 765501.944,
+          "utmNorthing": 1425118.474,
+          "worldX": -15546.606,
+          "worldZ": 11200.206,
+          "sectorX": -16,
+          "sectorZ": 11,
+          "sectorId": "-16_11"
+        }
+      ]
+    },
+    {
+      "id": "rail_byp_hosur",
+      "name": "Baiyappanahalli – Bellandur Rd – Carmelaram – Heelalige Line",
+      "sourceId": "osm:rail/byp_hosur_unqueried",
+      "verificationStatus": "UNVERIFIED",
+      "coords": [
+        [
+          12.9958,
+          77.654
+        ],
+        [
+          12.936,
+          77.698
+        ],
+        [
+          12.908,
+          77.705
+        ],
+        [
+          12.825,
+          77.71
+        ]
+      ],
+      "objectStatus": "UNVERIFIED",
+      "points": [
+        {
+          "lat": 12.9958,
+          "lon": 77.654,
+          "utmEasting": 787901.392,
+          "utmNorthing": 1438171.534,
+          "worldX": 6852.843,
+          "worldZ": -1852.854,
+          "sectorX": 6,
+          "sectorZ": -2,
+          "sectorId": "6_-2"
+        },
+        {
+          "lat": 12.936,
+          "lon": 77.698,
+          "utmEasting": 792747.598,
+          "utmNorthing": 1431602.054,
+          "worldX": 11699.048,
+          "worldZ": 4716.626,
+          "sectorX": 11,
+          "sectorZ": 4,
+          "sectorId": "11_4"
+        },
+        {
+          "lat": 12.908,
+          "lon": 77.705,
+          "utmEasting": 793540.395,
+          "utmNorthing": 1428510.557,
+          "worldX": 12491.845,
+          "worldZ": 7808.123,
+          "sectorX": 12,
+          "sectorZ": 7,
+          "sectorId": "12_7"
+        },
+        {
+          "lat": 12.825,
+          "lon": 77.71,
+          "utmEasting": 794180.194,
+          "utmNorthing": 1419328.411,
+          "worldX": 13131.644,
+          "worldZ": 16990.269,
+          "sectorX": 13,
+          "sectorZ": 16,
+          "sectorId": "13_16"
+        }
+      ]
+    }
+  ]
+}

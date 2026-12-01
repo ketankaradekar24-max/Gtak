@@ -25,8 +25,9 @@ import {
   getSilkBoardFlyoverSpine,
   queryNearestCurvedRoad,
 } from './roadGeometry';
+import { AtmosphericSkySystem } from './atmosphericSky';
 import { TextureBundle } from './textures';
-import { BuildingCollider, MetroLineId, RoadSegment, WeatherMode } from './types';
+import { BuildingCollider, GraphicsQuality, LiveMetroTrainSnapshot, MetroLineId, RoadSegment, WeatherMode } from './types';
 
 export interface TrafficSignalObj {
   x: number;
@@ -60,7 +61,41 @@ export interface WorldHandles {
   streetLampBulbMat: THREE.MeshStandardMaterial;
   windowEmissiveMaterials: THREE.MeshStandardMaterial[];
   waterMeshes: THREE.Mesh[];
+  skySystem?: AtmosphericSkySystem;
   cityStats?: CityGenerationReport;
+  syncFloatingOrigin?: (simAnchorX: number, simAnchorZ: number) => {
+    floatingOriginX: number;
+    floatingOriginZ: number;
+    activeSectors: number;
+    collidersChanged?: boolean;
+  };
+  getCity1BStats?: () => {
+    loadedSectorCount: number;
+    loadedBuildingCount: number;
+    visibleLandmarkCount: number;
+    activeLodTierSummary: string;
+    geoDataSourceStatus: string;
+    lastSectorLoadMs: number;
+  };
+  getSurfaceYGeo1m?: (wx: number, wz: number, currentY: number) => number;
+  constrainFlyoverGuardrails?: (
+    wx: number,
+    wz: number,
+    wy: number,
+    radius: number
+  ) => [number, number] | null;
+  getVidhanaHandles?: () => import('./vidhanaSoudha').VidhanaSoudhaHandles | null;
+  updateOpenWorldTrains?: (
+    dt: number,
+    elapsed: number,
+    anchorWorldX: number,
+    anchorWorldZ: number,
+    nightFactor: number
+  ) => void;
+  getOpenWorldTrainSnapshots?: () => LiveMetroTrainSnapshot[];
+  getOpenWorldTrainDebugPose?: (
+    line: MetroLineId
+  ) => { x: number; y: number; z: number; yaw: number; trainId: string; corridor: string } | null;
   rebuildCustomRoads: (extraRoads: RoadSegment[]) => void;
   updateAtmosphere: (
     timeHours: number,
@@ -70,7 +105,13 @@ export interface WorldHandles {
     elapsed: number,
     dt: number,
     onThunder?: () => void,
-    inPocket?: boolean
+    inPocket?: boolean,
+    graphicsQuality?: GraphicsQuality,
+    useLegacySky?: boolean,
+    snapTransitions?: boolean,
+    dayOfYear?: number,
+    worldX?: number,
+    worldZ?: number
   ) => void;
 }
 
@@ -297,7 +338,8 @@ function metroColorHex(line?: MetroLineId): number {
 
 export function buildBengaluruWorld(
   scene: THREE.Scene,
-  textures: TextureBundle
+  textures: TextureBundle,
+  options?: { isSoftwareGl?: boolean }
 ): WorldHandles {
   const worldGroup = new THREE.Group();
   scene.add(worldGroup);
@@ -1939,21 +1981,14 @@ export function buildBengaluruWorld(
   navigationLine.frustumCulled = false;
   worldGroup.add(navigationLine);
 
-  // Rain Particle System
-  const rainCount = 1800;
-  const rainPositions = new Float32Array(rainCount * 3);
-  for (let i = 0; i < rainCount; i++) {
-    rainPositions[i * 3] = (Math.random() - 0.5) * 140;
-    rainPositions[i * 3 + 1] = Math.random() * 45;
-    rainPositions[i * 3 + 2] = (Math.random() - 0.5) * 140;
-  }
+  // Legacy dummy rainPoints handle kept for WorldHandles compatibility; skySystem.rainLines renders real streaks
+  const rainPositions = new Float32Array(3);
   const rainGeo = new THREE.BufferGeometry();
   rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPositions, 3));
-  const rainMat = new THREE.PointsMaterial({ color: 0xcbd5e1, size: 0.36, transparent: true, opacity: 0.65 });
+  const rainMat = new THREE.PointsMaterial({ color: 0xcbd5e1, size: 0.36, transparent: true, opacity: 0.0 });
   const rainPoints = new THREE.Points(rainGeo, rainMat);
   rainPoints.visible = false;
   rainPoints.frustumCulled = false;
-  scene.add(rainPoints);
 
   // Sunlight Dust Motes
   const dustCount = 260;
@@ -1986,90 +2021,23 @@ export function buildBengaluruWorld(
   const greenCurve = makeMetroCurve('metro_green');
   const yellowCurve = makeMetroCurve('metro_yellow');
 
-  const skyColor = new THREE.Color();
-  const skyZenith = new THREE.Color(0x2563eb);
-  const skyHorizon = new THREE.Color(0xbae6fd);
-  const skySunCol = new THREE.Color(0xfff3d1);
-  const dayZenith = new THREE.Color(0x2d74c4);
-  const dayHorizon = new THREE.Color(0xc5e3f6);
-  const sunsetZenith = new THREE.Color(0x3b4d7a);
-  const sunsetHorizon = new THREE.Color(0xfb923c);
-  const nightZenith = new THREE.Color(0x050914);
-  const nightHorizon = new THREE.Color(0x172542);
-  const rainZenith = new THREE.Color(0x334155);
-  const rainHorizon = new THREE.Color(0x64748b);
-
-  const skyUniforms = {
-    uZenith: { value: dayZenith.clone() },
-    uHorizon: { value: dayHorizon.clone() },
-    uSunColor: { value: skySunCol.clone() },
-    uSunDir: { value: new THREE.Vector3(0.4, 0.7, 0.3).normalize() },
-    uNightFactor: { value: 0.0 },
-  };
-  const skyDomeMat = new THREE.ShaderMaterial({
-    uniforms: skyUniforms,
-    side: THREE.BackSide,
-    depthWrite: false,
-    fog: false,
-    vertexShader: `
-      varying vec3 vWorldDir;
-      void main() {
-        vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
-        vWorldDir = normalize(position);
-        gl_Position = projectionMatrix * mvPos;
-      }
-    `,
-    fragmentShader: `
-      uniform vec3 uZenith;
-      uniform vec3 uHorizon;
-      uniform vec3 uSunColor;
-      uniform vec3 uSunDir;
-      uniform float uNightFactor;
-      varying vec3 vWorldDir;
-      void main() {
-        vec3 dir = normalize(vWorldDir);
-        float h = clamp(dir.y, 0.0, 1.0);
-        float horizonBlend = pow(1.0 - h, 2.6);
-        vec3 col = mix(uZenith, uHorizon, horizonBlend);
-        float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
-        col += uSunColor * pow(sunDot, 22.0) * (1.0 - uNightFactor * 0.85) * 0.48;
-        col += uSunColor * smoothstep(0.9965, 0.9994, sunDot) * (1.0 - uNightFactor * 0.9) * 1.35;
-        if (dir.y < 0.0) {
-          col = mix(uHorizon, uHorizon * 0.55, clamp(-dir.y * 5.0, 0.0, 1.0));
-        }
-        gl_FragColor = vec4(col, 1.0);
-      }
-    `,
+  const skySystem = new AtmosphericSkySystem(scene, {
+    domeRadius: 1420,
+    baseFogDensity: 0.00055,
+    isSoftwareGl: options?.isSoftwareGl,
+    sunIntensityScale: 0.72,
+    hemiIntensityScale: 0.58,
   });
-  const skyDome = new THREE.Mesh(new THREE.SphereGeometry(1420, 32, 20), skyDomeMat);
-  skyDome.frustumCulled = false;
-  scene.add(skyDome);
 
-  const daySky = new THREE.Color(0x8bc5ef);
-  const sunsetSky = new THREE.Color(0xf97316);
-  const nightSky = new THREE.Color(0x0b132b);
-  const rainSky = new THREE.Color(0x475569);
-  const fogSky = new THREE.Color(0xcbd5e1);
   const _mPos = new THREE.Vector3();
   const _mTan = new THREE.Vector3();
-
-  let nextLightningAt = 6;
-  let lightningFlash = 0;
-
-  const pocketBg = new THREE.Color(0x0b1220);
-
-  const syncRoadSurfaceFinish = (roughness: number, metalness: number) => {
-    roadMaterial.roughness = roughness;
-    roadMaterial.metalness = metalness;
-    highwayRoadMat.roughness = roughness;
-    highwayRoadMat.metalness = metalness;
-    secondaryRoadMat.roughness = roughness;
-    secondaryRoadMat.metalness = metalness;
-    junctionRoadMat.roughness = roughness;
-    junctionRoadMat.metalness = metalness;
-    rampRoadMat.roughness = roughness;
-    rampRoadMat.metalness = metalness;
-  };
+  const roadMaterials: THREE.MeshStandardMaterial[] = [
+    roadMaterial,
+    highwayRoadMat,
+    secondaryRoadMat,
+    junctionRoadMat,
+    rampRoadMat,
+  ];
 
   const updateAtmosphere = (
     timeHours: number,
@@ -2079,157 +2047,57 @@ export function buildBengaluruWorld(
     elapsed: number,
     dt: number,
     onThunder?: () => void,
-    inPocket = false
+    inPocket = false,
+    graphicsQuality: GraphicsQuality = 'high',
+    useLegacySky = false,
+    snapTransitions = false,
+    dayOfYear = 172,
+    worldX = playerX,
+    worldZ = playerZ
   ) => {
-    const isNight = timeHours < 6 || timeHours >= 19;
-    const isGolden = (timeHours >= 6 && timeHours < 8.5) || (timeHours >= 16.8 && timeHours < 19);
-
-    if (isNight) {
-      skyColor.copy(nightHorizon);
-      skyZenith.copy(nightZenith);
-      skyHorizon.copy(nightHorizon);
-      skySunCol.setHex(0x93c5fd);
-      sunLight.intensity = 0.18;
-      sunLight.color.setHex(0x6b8cce);
-      hemiLight.color.setHex(0x1b2744);
-      hemiLight.groundColor.setHex(0x090c14);
-      hemiLight.intensity = 0.16;
-      streetLampBulbMat.emissiveIntensity = 2.4;
-      windowEmissiveMaterials.forEach((m) => (m.emissiveIntensity = 0.95));
-      dustPoints.visible = false;
-    } else if (isGolden) {
-      skyColor.copy(sunsetSky).lerp(daySky, 0.35);
-      skyZenith.copy(sunsetZenith);
-      skyHorizon.copy(sunsetHorizon).lerp(dayHorizon, 0.28);
-      skySunCol.setHex(0xffedd5);
-      sunLight.intensity = 1.42;
-      sunLight.color.setHex(0xfdba74);
-      hemiLight.color.setHex(0xfed7aa);
-      hemiLight.groundColor.setHex(0x42332a);
-      hemiLight.intensity = 0.5;
-      streetLampBulbMat.emissiveIntensity = 1.15;
-      windowEmissiveMaterials.forEach((m) => (m.emissiveIntensity = 0.45));
-      dustPoints.visible = weather === 'clear' && !inPocket;
-    } else {
-      skyColor.copy(dayHorizon);
-      skyZenith.copy(dayZenith);
-      skyHorizon.copy(dayHorizon);
-      skySunCol.setHex(0xfff7e0);
-      sunLight.intensity = 1.52;
-      sunLight.color.setHex(0xfff5e0);
-      hemiLight.color.setHex(0x9ecbff);
-      hemiLight.groundColor.setHex(0x3d4b3a);
-      hemiLight.intensity = 0.56;
-      streetLampBulbMat.emissiveIntensity = 0.05;
-      windowEmissiveMaterials.forEach((m) => (m.emissiveIntensity = 0.02));
-      dustPoints.visible = weather === 'clear' && !inPocket;
-    }
-
-    const isRaining = weather === 'light_rain' || weather === 'monsoon' || weather === 'thunderstorm';
-    if (isRaining && !inPocket) {
-      const darkFactor = weather === 'light_rain' ? 0.48 : weather === 'monsoon' ? 0.74 : 0.86;
-      skyColor.lerp(rainHorizon, darkFactor);
-      skyZenith.lerp(rainZenith, darkFactor);
-      skyHorizon.lerp(rainHorizon, darkFactor);
-      sunLight.intensity *= weather === 'light_rain' ? 0.72 : 0.48;
-      syncRoadSurfaceFinish(0.18, 0.24);
-      puddleMat.opacity = weather === 'light_rain' ? 0.45 : 0.78;
-      rainPoints.visible = true;
-      rainPoints.position.set(playerX, 0, playerZ);
-      const dropSpeed = weather === 'light_rain' ? 28 : 45;
-      const windX = weather === 'thunderstorm' ? 9 : 2;
-      for (let i = 0; i < rainCount; i++) {
-        rainPositions[i * 3] += dt * windX;
-        rainPositions[i * 3 + 1] -= dt * dropSpeed;
-        if (rainPositions[i * 3 + 1] < 0) {
-          rainPositions[i * 3] = (Math.random() - 0.5) * 140;
-          rainPositions[i * 3 + 1] = 42;
-        }
+    skySystem.update(
+      {
+        timeHours,
+        dayOfYear,
+        weather,
+        anchorX: playerX,
+        anchorZ: playerZ,
+        worldX,
+        worldZ,
+        elapsed,
+        dt,
+        inPocket,
+        graphicsQuality,
+        useLegacySky,
+        snapTransitions,
+        onThunder,
+      },
+      {
+        sunLight,
+        hemiLight,
+        streetLampBulbMat,
+        windowEmissiveMaterials,
+        puddleMat,
+        roadMaterials,
       }
-      rainGeo.attributes.position.needsUpdate = true;
+    );
 
-      if (weather === 'thunderstorm') {
-        if (elapsed > nextLightningAt) {
-          lightningFlash = 1.0;
-          nextLightningAt = elapsed + 6 + Math.random() * 8;
-          onThunder?.();
-        }
-        if (lightningFlash > 0) {
-          lightningFlash = Math.max(0, lightningFlash - dt * 4.5);
-          sunLight.intensity += lightningFlash * 2.8;
-          skyColor.lerp(fogSky, lightningFlash * 0.5);
-          skyZenith.lerp(fogSky, lightningFlash * 0.45);
-          skyHorizon.lerp(fogSky, lightningFlash * 0.5);
-        }
-      }
-    } else if (weather === 'cloudy' && !inPocket) {
-      skyColor.lerp(rainHorizon, 0.42);
-      skyZenith.lerp(rainZenith, 0.48);
-      skyHorizon.lerp(rainHorizon, 0.42);
-      sunLight.intensity *= 0.75;
-      syncRoadSurfaceFinish(0.7, 0.08);
-      puddleMat.opacity = 0;
-      rainPoints.visible = false;
-    } else if (weather === 'fog' && !inPocket) {
-      skyColor.lerp(fogSky, 0.78);
-      skyZenith.lerp(fogSky, 0.72);
-      skyHorizon.lerp(fogSky, 0.84);
-      sunLight.intensity *= 0.65;
-      syncRoadSurfaceFinish(0.62, 0.1);
-      puddleMat.opacity = 0.18;
-      rainPoints.visible = false;
-    } else {
-      syncRoadSurfaceFinish(0.78, 0.06);
-      puddleMat.opacity = 0;
-      rainPoints.visible = false;
-    }
-
+    const snap = skySystem.getSnapshot();
+    const isDryDay = snap.nightFactor < 0.5 && snap.rainStrength < 0.15 && weather !== 'fog';
+    dustPoints.visible = !inPocket && isDryDay;
     if (dustPoints.visible) {
       dustPoints.position.set(playerX, 0, playerZ);
       dustPoints.rotation.y = elapsed * 0.04;
     }
 
-    canopyInst.rotation.z = Math.sin(elapsed * 1.1) * (isRaining ? 0.012 : 0.004);
+    canopyInst.rotation.z = Math.sin(elapsed * 1.1) * (snap.rainStrength > 0.2 ? 0.012 : 0.004);
 
     if (inPocket) {
-      skyDome.visible = false;
-      scene.background = pocketBg;
-      scene.fog = null;
       hemiLight.intensity = 1.05;
-    } else {
-      skyDome.visible = true;
-      skyDome.position.set(playerX, 0, playerZ);
-      skyUniforms.uZenith.value.copy(skyZenith);
-      skyUniforms.uHorizon.value.copy(skyHorizon);
-      skyUniforms.uSunColor.value.copy(skySunCol);
-      skyUniforms.uNightFactor.value = isNight ? 1.0 : 0.0;
-      scene.background = skyHorizon;
-      const fogDensity =
-        weather === 'fog'
-          ? 0.0058
-          : weather === 'thunderstorm'
-          ? 0.0034
-          : weather === 'monsoon'
-          ? 0.0024
-          : isNight
-          ? 0.0018
-          : 0.00085;
-      if (!scene.fog || !(scene.fog instanceof THREE.FogExp2)) {
-        scene.fog = new THREE.FogExp2(skyHorizon.getHex(), fogDensity);
-      } else {
-        scene.fog.color.copy(skyHorizon);
-        scene.fog.density = fogDensity;
-      }
     }
 
-    // Bengaluru solar elevation from local solar noon (~12:20 IST)
-    const sunAngle = ((timeHours - 6.25) / 12.15) * Math.PI;
-    const sunY = isNight ? 95 : Math.max(32, Math.sin(sunAngle) * 150);
-    const sunX = isNight ? -80 : Math.cos(sunAngle) * 125;
-    sunLight.position.set(playerX + sunX, sunY, playerZ + 70);
     sunLight.target.position.set(playerX, getGradedTerrainY(playerX, playerZ), playerZ);
     sunLight.target.updateMatrixWorld();
-    skyUniforms.uSunDir.value.set(sunX, sunY, 70).normalize();
 
     // Animate Operational Namma Metro Trains (Purple, Green & Yellow)
     const uP = (elapsed * 0.024) % 1;
@@ -2289,6 +2157,7 @@ export function buildBengaluruWorld(
     streetLampBulbMat,
     windowEmissiveMaterials,
     waterMeshes,
+    skySystem,
     cityStats: generatedCity.report,
     rebuildCustomRoads,
     updateAtmosphere,

@@ -18,6 +18,7 @@ import {
   VehicleKind,
   VehicleTuning,
   WeatherMode,
+  WorldMode,
 } from '../game/types';
 
 export type PauseTab = 'missions' | 'garage' | 'wardrobe' | 'settings';
@@ -98,12 +99,13 @@ const OUTFIT_OPTIONS: Array<{ id: OutfitStyleId; label: string }> = [
 ];
 
 const WEATHER_OPTIONS: Array<{ id: WeatherMode; label: string }> = [
-  { id: 'clear', label: 'Clear' },
-  { id: 'cloudy', label: 'Cloudy' },
+  { id: 'clear', label: 'Clear Sky' },
+  { id: 'partly_cloudy', label: 'Partly Cloudy' },
+  { id: 'cloudy', label: 'Overcast' },
   { id: 'light_rain', label: 'Light Rain' },
-  { id: 'monsoon', label: 'Monsoon' },
+  { id: 'monsoon', label: 'Heavy Rain' },
   { id: 'thunderstorm', label: 'Thunderstorm' },
-  { id: 'fog', label: 'Morning Fog' },
+  { id: 'fog', label: 'Natural Fog' },
 ];
 
 export const PauseMenuModal: React.FC<PauseMenuModalProps> = ({
@@ -152,16 +154,16 @@ export const PauseMenuModal: React.FC<PauseMenuModalProps> = ({
   ];
 
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center bg-slate-950/92 p-6">
-      <div className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-slate-700 bg-slate-900 shadow-2xl">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 px-6 py-4">
-          <div className="flex flex-wrap items-center gap-2">
+    <div className="fixed inset-0 z-30 flex items-center justify-center bg-slate-950/92 p-2.5 sm:p-6">
+      <div className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-slate-700 bg-slate-900 shadow-2xl">
+        <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-4 border-b border-slate-800 px-3 sm:px-6 py-3 sm:py-4">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             {tabs.map((t) => (
               <button
                 key={t.id}
                 type="button"
                 onClick={() => setTab(t.id)}
-                className={`flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
+                className={`flex items-center gap-1.5 rounded-lg px-2.5 sm:px-3.5 py-1.5 sm:py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
                   tab === t.id
                     ? 'bg-amber-500 text-slate-950'
                     : 'bg-slate-800/80 text-slate-300 hover:bg-slate-800 hover:text-white'
@@ -175,14 +177,14 @@ export const PauseMenuModal: React.FC<PauseMenuModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="flex items-center gap-1.5 rounded-lg border border-slate-700 px-3.5 py-2 text-xs font-medium text-slate-200 hover:bg-slate-800"
+            className="flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 sm:py-2 text-xs font-medium text-slate-200 hover:bg-slate-800"
           >
             <X className="h-4 w-4" />
-            Resume Game
+            Resume
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-6">
+        <div className="flex-1 overflow-y-auto p-3.5 sm:p-6">
           {tab === 'missions' && (
             <div className="space-y-4">
               <div className="flex items-center justify-between">
@@ -619,9 +621,42 @@ export const PauseMenuModal: React.FC<PauseMenuModalProps> = ({
           )}
 
           {tab === 'settings' && (
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-              <div className="space-y-4 rounded-lg border border-slate-800 bg-slate-950 p-5">
-                <h3 className="font-display text-base font-bold text-white">Atmosphere, Weather &amp; Graphics</h3>
+            <div className="grid grid-cols-1 gap-4 sm:gap-6 md:grid-cols-2">
+              <div className="space-y-4 rounded-lg border border-slate-800 bg-slate-950 p-4 sm:p-5">
+                <h3 className="font-display text-base font-bold text-white">World Architecture, Atmosphere &amp; Graphics</h3>
+
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-medium text-slate-300">World Scale &amp; Coordinate Mode</span>
+                    <span className="font-mono-hud text-[10px] text-sky-400">
+                      {settings.worldMode === 'geo_1m' ? 'EPSG:32643 · 1u = 1m' : '1:12.5 Compact'}
+                    </span>
+                  </div>
+                  <div className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                    {(
+                      [
+                        { id: 'geo_1m', label: 'Phase 1 Geo 1:1m (Default)' },
+                        { id: 'legacy_compact', label: 'Legacy 1:12.5 Fallback' },
+                      ] as Array<{ id: WorldMode; label: string }>
+                    ).map((wm) => (
+                      <button
+                        key={wm.id}
+                        type="button"
+                        onClick={() => onUpdateSettings({ worldMode: wm.id })}
+                        className={`rounded px-2.5 py-2 text-xs font-medium transition-colors ${
+                          settings.worldMode === wm.id
+                            ? 'bg-sky-500 text-slate-950 font-semibold'
+                            : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                        }`}
+                      >
+                        {wm.label}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-1 text-[10px] text-slate-400">
+                    Switching world architecture persists cleanly and reloads the Three.js world (or use ?worldMode=legacy).
+                  </p>
+                </div>
 
                 <div>
                   <div className="flex items-center justify-between">
@@ -630,13 +665,16 @@ export const PauseMenuModal: React.FC<PauseMenuModalProps> = ({
                       {hud.istWeekday} · {hud.istClockLabel} ({hud.timezoneLabel})
                     </span>
                   </div>
-                  <div className="mt-2 grid grid-cols-5 gap-1.5">
+                  <div className="mt-2 grid grid-cols-4 gap-1.5">
                     {(
                       [
                         { id: 'ist_realtime', label: 'IST Live 1:1' },
                         { id: 'auto', label: 'Game-Time' },
+                        { id: 'sunrise', label: 'Sunrise' },
                         { id: 'morning', label: 'Morning' },
+                        { id: 'day', label: 'Daytime' },
                         { id: 'golden', label: 'Golden' },
+                        { id: 'sunset', label: 'Sunset' },
                         { id: 'night', label: 'Night' },
                       ] as Array<{ id: TimePreset; label: string }>
                     ).map((tp) => (
@@ -678,13 +716,13 @@ export const PauseMenuModal: React.FC<PauseMenuModalProps> = ({
 
                 <div>
                   <span className="text-xs font-medium text-slate-300">Bengaluru Weather</span>
-                  <div className="mt-2 grid grid-cols-3 gap-1.5">
+                  <div className="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                     {WEATHER_OPTIONS.map((w) => (
                       <button
                         key={w.id}
                         type="button"
                         onClick={() => onUpdateSettings({ weather: w.id })}
-                        className={`rounded py-1.5 text-xs font-medium ${
+                        className={`rounded py-1.5 px-2 text-xs font-medium ${
                           settings.weather === w.id
                             ? 'bg-sky-500 text-slate-950 font-semibold'
                             : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
@@ -693,6 +731,34 @@ export const PauseMenuModal: React.FC<PauseMenuModalProps> = ({
                         {w.label}
                       </button>
                     ))}
+                  </div>
+                </div>
+
+                <div>
+                  <span className="text-xs font-medium text-slate-300">Sky &amp; Atmospheric Renderer</span>
+                  <div className="mt-2 grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => onUpdateSettings({ useLegacySky: false })}
+                      className={`rounded py-1.5 px-2 text-xs font-medium ${
+                        !settings.useLegacySky
+                          ? 'bg-sky-500 text-slate-950 font-semibold'
+                          : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                      }`}
+                    >
+                      Dynamic Atmospheric Sky
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onUpdateSettings({ useLegacySky: true })}
+                      className={`rounded py-1.5 px-2 text-xs font-medium ${
+                        settings.useLegacySky
+                          ? 'bg-amber-500 text-slate-950 font-semibold'
+                          : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                      }`}
+                    >
+                      Legacy Gradient Fallback
+                    </button>
                   </div>
                 </div>
 

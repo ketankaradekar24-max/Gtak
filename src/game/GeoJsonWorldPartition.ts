@@ -233,7 +233,7 @@ interface DistrictHlodEntry {
  * Streams detailed district clusters, road props, landmarks, and HLOD proxies based on player distance.
  */
 export class WorldPartitionManager {
-  public readonly cellSize = 320;
+  public readonly cellSize: number;
   private cells = new Map<string, PartitionCell>();
   private hlods: DistrictHlodEntry[] = [];
   private importedRoadCount = 0;
@@ -246,6 +246,10 @@ export class WorldPartitionManager {
     importedRoadCount: 0,
     importedFeatureCount: 0,
   };
+
+  constructor(cellSize = 320) {
+    this.cellSize = cellSize;
+  }
 
   public setImportCounts(roads: number, features: number): void {
     this.importedRoadCount = roads;
@@ -617,46 +621,76 @@ export class RoadNetworkRouter {
     stations: MetroStationDef[]
   ): MetroStationDef[] {
     if (start.id === end.id) return [start];
-    const adj = new Map<string, string[]>();
-    stations.forEach((s) => adj.set(s.id, []));
+    const adj = new Map<string, Array<{ to: string; weight: number }>>();
+    const byId = new Map<string, MetroStationDef>();
+    stations.forEach((s) => {
+      adj.set(s.id, []);
+      byId.set(s.id, s);
+    });
 
-    // Adjacent stations on same line
-    (['purple', 'green', 'yellow'] as MetroLineId[]).forEach((line) => {
+    // Adjacent stations on same corridor (must be consecutive order to avoid bridging construction gaps)
+    (['purple', 'green', 'yellow', 'pink', 'blue'] as MetroLineId[]).forEach((line) => {
       const lineSt = stations.filter((s) => s.line === line).sort((a, b) => a.order - b.order);
       for (let i = 0; i < lineSt.length - 1; i++) {
-        adj.get(lineSt[i].id)!.push(lineSt[i + 1].id);
-        adj.get(lineSt[i + 1].id)!.push(lineSt[i].id);
+        const a = lineSt[i];
+        const b = lineSt[i + 1];
+        if (Math.abs(b.order - a.order) > 1) continue;
+        const w = Math.max(2, Math.hypot(a.x - b.x, a.z - b.z));
+        adj.get(a.id)!.push({ to: b.id, weight: w });
+        adj.get(b.id)!.push({ to: a.id, weight: w });
       }
     });
 
-    // Interchanges within 16 world units (e.g., Majestic Purple<->Green, RV Road Green<->Yellow)
+    // Interchange hubs across operational lines (Majestic Purple<->Green, RV Road Green<->Yellow, Jayadeva Yellow<->Pink)
     for (let i = 0; i < stations.length; i++) {
       for (let j = i + 1; j < stations.length; j++) {
-        if (Math.hypot(stations[i].x - stations[j].x, stations[i].z - stations[j].z) < 16) {
-          adj.get(stations[i].id)!.push(stations[j].id);
-          adj.get(stations[j].id)!.push(stations[i].id);
+        const a = stations[i];
+        const b = stations[j];
+        if (a.line === b.line) continue;
+        const explicitIc =
+          Boolean(a.interchangeWith?.includes(b.line)) && Boolean(b.interchangeWith?.includes(a.line));
+        const d = Math.hypot(a.x - b.x, a.z - b.z);
+        if ((explicitIc && d < 40) || d < 16) {
+          adj.get(a.id)!.push({ to: b.id, weight: 25 });
+          adj.get(b.id)!.push({ to: a.id, weight: 25 });
         }
       }
     }
 
-    // BFS shortest station hops
-    const queue: string[] = [start.id];
-    const parent = new Map<string, string | null>([[start.id, null]]);
-    while (queue.length > 0) {
-      const cur = queue.shift()!;
-      if (cur === end.id) break;
-      for (const nxt of adj.get(cur) || []) {
-        if (!parent.has(nxt)) {
-          parent.set(nxt, cur);
-          queue.push(nxt);
+    // Weighted Dijkstra shortest route
+    const dist = new Map<string, number>();
+    const parent = new Map<string, string | null>();
+    const visited = new Set<string>();
+    dist.set(start.id, 0);
+    parent.set(start.id, null);
+
+    while (true) {
+      let cur: string | null = null;
+      let best = Infinity;
+      for (const [id, d] of dist) {
+        if (!visited.has(id) && d < best) {
+          best = d;
+          cur = id;
+        }
+      }
+      if (!cur || cur === end.id) break;
+      visited.add(cur);
+      const curD = dist.get(cur) ?? Infinity;
+      for (const edge of adj.get(cur) || []) {
+        if (visited.has(edge.to)) continue;
+        const alt = curD + edge.weight;
+        if (alt < (dist.get(edge.to) ?? Infinity)) {
+          dist.set(edge.to, alt);
+          parent.set(edge.to, cur);
         }
       }
     }
 
+    if (!parent.has(end.id)) return [start, end];
     const res: MetroStationDef[] = [];
     let c: string | null = end.id;
     while (c) {
-      const st = stations.find((s) => s.id === c);
+      const st = byId.get(c);
       if (st) res.push(st);
       c = parent.get(c) ?? null;
     }

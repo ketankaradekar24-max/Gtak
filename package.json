@@ -8,6 +8,9 @@
     "build": "vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
+    "data:build": "tsx scripts/buildGeoData.ts",
+    "data:1b": "tsx scripts/buildCity1BData.ts",
+    "data:gis": "tsx scripts/buildGisBengaluruData.ts",
     "lint": "tsc --noEmit"
   },
   "dependencies": {
